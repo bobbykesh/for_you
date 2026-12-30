@@ -358,7 +358,7 @@ const S = {
   shake: 0, sparks: [], trail: [],
   raf: 0, lastTs: 0, lastBroadcast: 0, lastMalletSend: 0,
   myMalletTarget: null, pointerDown: false,
-  stuckT: 0, stuckAnchor: { x: W/2, y: H/2 }, pingMs: 0, lastPingAt: 0,
+  stuckT: 0, stuckAnchor: { x: W/2, y: H/2 }, pingMs: 0, lastPingAt: 0, transportKind: '', rtcRetries: 0,
 };
 const DIFF = { easy: { speed: 400, err: 26 }, normal: { speed: 580, err: 12 }, hard: { speed: 820, err: 4 } };
 
@@ -657,6 +657,7 @@ function loop(ts) {
   if ((S.mode === 'host' || S.mode === 'guest') && channel && ts - S.lastPingAt > 2000) {
     S.lastPingAt = ts;
     sendSys({ type: 'ping', from: S.role, t: performance.now() });
+    refreshTransportStats();
   }
   const authoritative = S.mode === 'host' || S.mode === 'solo';
   // Decay my own mallet velocity while the pointer is still (no stale-velocity launches).
@@ -804,6 +805,7 @@ function handleGuestJoined(guestId) {
   if (S.mode !== 'host' || S.phase !== 'idle') return;
   if (S.guestPresent && guestId && S.guestId && guestId !== S.guestId) return; // different second guest
   const firstJoin = !S.guestPresent;
+  if (firstJoin) S.rtcRetries = 0;
   S.guestPresent = true;
   if (guestId) S.guestId = guestId;
   S.lastGuestMalletAt = performance.now();
@@ -871,24 +873,73 @@ function routeBroadcast(event, payload) {
    nothing breaks: sendBroadcast simply keeps using the Supabase relay. */
 let pc = null, dcFast = null, dcRel = null;
 const pendingIce = [];
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  // Free public test TURN (OpenRelay demo relay): only used if direct routes fail
+  // (e.g. both phones behind symmetric mobile CGNAT with no shared Wi-Fi).
+  { urls: ['turn:openrelay.metered.ca:80?transport=udp', 'turn:openrelay.metered.ca:80?transport=tcp', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
+  { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
+];
 function attachDc(dc) {
   if (!dc) return;
+  dc.onopen = () => { try { $('status-line').textContent = 'Direct link connected ✓'; } catch (e) {} };
   dc.onmessage = ev => { try { const msg = JSON.parse(ev.data); routeBroadcast(msg.event, msg.payload); } catch (e) {} };
   dc.onclose = () => { /* Supabase fallback continues automatically */ };
 }
 function wirePc() {
-  pc.onicecandidate = ev => { if (ev.candidate) sendSignal({ type: 'rtc-ice', from: playerId, candidate: ev.candidate.toJSON() }); };
-  pc.onconnectionstatechange = () => {
-    if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) { dcFast = null; dcRel = null; }
+  const thisPc = pc;
+  thisPc.onicecandidate = ev => { if (pc === thisPc && ev.candidate) sendSignal({ type: 'rtc-ice', from: playerId, candidate: ev.candidate.toJSON() }); };
+  const onFail = () => {
+    if (pc !== thisPc) return; // stale event from a replaced/closed peer connection
+    const wasHost = S.mode === 'host';
+    try { thisPc.close(); } catch (e) {}
+    if (pc === thisPc) { pc = null; dcFast = null; dcRel = null; }
+    S.transportKind = '';
+    if (S.rtcRetries < 3) {
+      S.rtcRetries++;
+      setTimeout(() => {
+        if (S.mode === 'lobby') return;
+        if (wasHost) { if (S.mode === 'host') hostStartWebRTC(); }
+        else sendSys({ type: 'rtc-restart' }); // host owns offer creation: ask it to renegotiate fresh
+      }, 1500);
+    }
   };
-  pc.ondatachannel = ev => {
+  thisPc.onconnectionstatechange = () => {
+    if (pc !== thisPc) return;
+    if (thisPc.connectionState === 'connected' || thisPc.connectionState === 'completed') S.rtcRetries = 0;
+    if (thisPc.connectionState === 'failed' || thisPc.connectionState === 'closed') onFail();
+  };
+  thisPc.oniceconnectionstatechange = () => {
+    if (pc !== thisPc) return;
+    if (thisPc.iceConnectionState === 'failed') onFail();
+  };
+  thisPc.ondatachannel = ev => {
+    if (pc !== thisPc) return;
     attachDc(ev.channel);
     if (ev.channel.label === 'game') dcFast = ev.channel; else dcRel = ev.channel;
   };
 }
+async function refreshTransportStats() {
+  // Classify the live WebRTC pair: host = same-LAN direct, srflx = direct via NAT mapping, relay = TURN.
+  if (!pc || typeof pc.getStats !== 'function' || !dcFast || dcFast.readyState !== 'open') { S.transportKind = ''; return; }
+  try {
+    const stats = await pc.getStats();
+    let pair = null;
+    stats.forEach(st => { if (st.type === 'candidate-pair' && (st.state === 'succeeded' || st.nominated || st.selected)) pair = st; });
+    if (!pair) return;
+    const byId = id => { let o = null; stats.forEach(st => { if (st.id === id) o = st; }); return o; };
+    const local = byId(pair.localCandidateId), remote = byId(pair.remoteCandidateId);
+    const lt = local ? local.candidateType : '', rt = remote ? remote.candidateType : '';
+    S.transportKind = (lt === 'relay' || rt === 'relay') ? 'TURN' : (lt === 'host' ? 'LAN' : 'DIRECT');
+  } catch (e) { /* stats unavailable in this browser: badge falls back to DIRECT */ }
+}
 async function hostStartWebRTC() {
-  if (pc || !window.RTCPeerConnection) return;
+  if (!window.RTCPeerConnection) return;
+  if (pc && pc.connectionState !== 'failed' && pc.connectionState !== 'closed' && pc.iceConnectionState !== 'failed') return;
+  if (pc) closeWebRTC(); // previous attempt died: clear it and negotiate fresh
   try {
     pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     wirePc();
@@ -902,7 +953,8 @@ async function hostStartWebRTC() {
 }
 async function guestHandleOffer(p) {
   if (!window.RTCPeerConnection) return;
-  if (pc && pc.currentRemoteDescription) return; // already answered this offer
+  if (pc && pc.currentRemoteDescription && pc.connectionState !== 'failed' && pc.connectionState !== 'closed' && pc.iceConnectionState !== 'failed') return; // already answered a live offer
+  if (pc) closeWebRTC(); // previous attempt died: accept this fresh offer (auto-retry path)
   try {
     if (!pc) { pc = new RTCPeerConnection({ iceServers: ICE_SERVERS }); wirePc(); }
     await pc.setRemoteDescription({ type: 'offer', sdp: p.sdp });
@@ -969,13 +1021,19 @@ function onSys(p) {
   if (!p) return;
   if (p.type === 'rtc-offer' && S.mode === 'guest') { guestHandleOffer(p); return; }
   if (p.type === 'rtc-answer' && S.mode === 'host') { hostHandleAnswer(p); return; }
+  if (p.type === 'rtc-restart' && S.mode === 'host') { closeWebRTC(); hostStartWebRTC(); return; }
   if (p.type === 'rtc-ice') { handleIce(p); return; }
   if (p.type === 'ping') { sendSys({ type: 'pong', from: p.from, t: p.t }); return; }
   if (p.type === 'pong' && p.from === S.role) {
     const ms = Math.max(0, Math.round(performance.now() - p.t));
     S.pingMs = ms;
     const el = $('ping-badge');
-    if (el) { el.textContent = 'PING ' + ms + 'ms'; el.style.color = ms < 120 ? '#2ee6a8' : (ms < 250 ? '#ffd166' : '#ff8fa3'); }
+    if (el) {
+      const via = (dcFast && dcFast.readyState === 'open') ? (' · ' + (S.transportKind || 'DIRECT')) : ' · RELAY';
+      el.textContent = 'PING ' + ms + 'ms' + via;
+      el.title = 'Ping ' + ms + 'ms via ' + via.trim() + (via.includes('LAN') ? ' (direct on your shared Wi-Fi)' : via.includes('RELAY') ? ' (server relay — direct link not established)' : '');
+      el.style.color = ms < 120 ? '#2ee6a8' : (ms < 250 ? '#ffd166' : '#ff8fa3');
+    }
     return;
   }
   if (p.type === 'join' && S.mode === 'host') {
@@ -988,7 +1046,13 @@ function onSys(p) {
     $('join-err').textContent = p.reason === 'full' ? 'That room is already full (2 players).' : 'That game has already started.';
     cleanupToLobby();
   }
-  if (p.type === 'welcome' && S.mode === 'guest') { $('status-line').textContent = 'Connected! Host is starting the game…'; armJoinTimer(10000); }
+  if (p.type === 'welcome' && S.mode === 'guest') {
+    $('status-line').textContent = 'Connected! Host is starting the game…';
+    armJoinTimer(10000);
+    if (connectionMode === 'local') setTimeout(() => {
+      if (S.mode === 'guest' && !(dcFast && dcFast.readyState === 'open')) sendSys({ type: 'rtc-restart' });
+    }, 4000);
+  }
   if (p.type === 'goal' && S.mode === 'guest') {
     S.score[1] = p.s1; S.score[2] = p.s2; updateScoreboard();
     flashGoal(p.scorer === 1 ? '#00e5ff' : '#ff2d95'); sfx.goal(p.scorer === S.role);
@@ -1136,7 +1200,7 @@ function setConnectionMode(mode) {
   $('btn-join').textContent = local ? 'Join Local Game' : 'Join Game';
   $('bt-scan-box').classList.toggle('hidden', !local);
   $('mode-hint').textContent = local
-    ? '📶 Same-room play: host advertises by Bluetooth, guest scans & taps the room (or enters the code). The match then runs over a direct local link — same Wi-Fi = very fast, low ping.'
+    ? '📶 Same-room play: host advertises by Bluetooth, guest scans & taps the room (or enters the code). Once paired/found, BAYOWA automatically switches gameplay to a direct LAN link on your shared Wi-Fi — the badge will say LAN with a tiny ping.'
     : '🌐 Online: create/join with a 6-digit code from anywhere in the world.';
   if (local && !navigator.bluetooth) {
     $('mode-hint').textContent += ' ⚠️ This browser has no Web Bluetooth, so scanning won’t work here — manual code on the same Wi-Fi still connects directly.';
