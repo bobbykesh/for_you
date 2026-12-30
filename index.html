@@ -36,7 +36,7 @@
       linear-gradient(180deg, #070818, #05060f);
     pointer-events: none;
   }
-  .wrap { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; min-height: 100%; display: flex; flex-direction: column; }
+  .wrap { position: relative; z-index: 1; max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; min-height: 100%; display: flex; flex-direction: column; }
   h1.logo {
     font-family: 'Orbitron', sans-serif; font-weight: 900; text-align: center;
     font-size: clamp(28px, 7vw, 44px); margin: 18px 0 4px; letter-spacing: 2px;
@@ -86,18 +86,18 @@
   .hidden { display: none !important; }
 
   /* Game screen */
-  #screen-game { padding: 10px 10px 20px; }
-  .scorebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 2px 10px; }
-  .score-box { flex: 1; text-align: center; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+  #screen-game { padding: 6px 6px 10px; }
+  .scorebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 2px 6px; }
+  .score-box { flex: 1; text-align: center; padding: 5px 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
   .score-box .who { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .85; }
-  .score-box .num { font-family: 'Orbitron', sans-serif; font-size: 25px; font-weight: 900; line-height: 1.05; }
+  .score-box .num { font-family: 'Orbitron', sans-serif; font-size: 21px; font-weight: 900; line-height: 1.05; }
   .score-box.you { border-color: rgba(0,229,255,.5); } .score-box.you .num { color: #00e5ff; text-shadow: 0 0 14px rgba(0,229,255,.7); }
   .score-box.opp { border-color: rgba(255,45,149,.5); } .score-box.opp .num { color: #ff2d95; text-shadow: 0 0 14px rgba(255,45,149,.7); }
   .vs { font-family: 'Orbitron', sans-serif; font-weight: 900; color: #8b94b8; font-size: 13px; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
   .topbar .pin-badge { font-family: 'Orbitron', monospace; font-size: 13px; color: #9aa3c7; }
   .icon-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: #fff; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
-  .canvas-holder { position: relative; width: min(94vw, 430px, calc((100dvh - 178px) * 0.625)); margin: 0 auto; } /* height-fit so BOTH goals always stay on screen */
+  .canvas-holder { position: relative; width: min(97vw, 500px, calc((100dvh - 150px) * 0.625)); margin: 0 auto; } /* bigger board, height-fit so BOTH goals always stay on screen */
   canvas {
     display: block; width: 100%; height: auto; border-radius: 18px;
     touch-action: none; user-select: none; -webkit-user-select: none;
@@ -116,7 +116,7 @@
   .goal-flash { position: absolute; inset: 0; border-radius: 18px; pointer-events: none; z-index: 4; opacity: 0; }
   .goal-flash.show { animation: flash .9s ease; }
   @keyframes flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
-  .status-line { text-align: center; font-size: 12px; color: #8b94b8; margin-top: 10px; min-height: 16px; }
+  .status-line { text-align: center; font-size: 11px; color: #8b94b8; margin-top: 6px; min-height: 14px; }
   details.howto { margin-top: 16px; }
   details.howto summary { cursor: pointer; color: #9aa3c7; font-size: 13px; font-weight: 700; }
   details.howto ul { color: #8b94b8; font-size: 13px; line-height: 1.7; padding-left: 18px; }
@@ -126,7 +126,7 @@
   .back-link { display: block; text-align: center; margin-top: 14px; color: #8b94b8; font-size: 13px; text-decoration: none; }
   .install-hint { text-align: center; margin: 4px 2px 0; }
   @media (orientation: landscape) and (max-height: 520px) {
-    #screen-game .canvas-holder { width: calc((100dvh - 116px) * 0.625); }
+    #screen-game .canvas-holder { width: calc((100dvh - 104px) * 0.625); }
     .status-line { display: none; }
     .score-box .num { font-size: 19px; }
   }
@@ -198,6 +198,7 @@
   <section id="screen-game" class="hidden">
     <div class="topbar">
       <span class="pin-badge" id="game-pin-badge">ROOM ••••••</span>
+      <span class="pin-badge" id="ping-badge" title="Ping (round-trip to your opponent)">PING —</span>
       <span>
         <button class="icon-btn" id="mute-btn-2" title="Sound on/off">🔊</button>
         <button class="icon-btn" id="btn-leave-top">Leave</button>
@@ -216,7 +217,7 @@
 
       <div class="overlay hidden" id="ov-disconnect">
         <h2>😕 Opponent left</h2>
-        <p>Your opponent disconnected or left the room.</p>
+        <p>Connection to your opponent was lost. If it was a network hiccup, play resumes automatically when they reconnect — keep this screen open.</p>
         <button class="btn btn-primary" id="btn-disc-new">Create New Room</button>
         <button class="btn btn-ghost" id="btn-disc-lobby">Back to Lobby</button>
       </div>
@@ -257,7 +258,7 @@ const SB_KEY = new URLSearchParams(location.search).get('sb_key') || localStorag
 
 /* Table (logical units, host view: P1 bottom / P2 top) */
 const W = 400, H = 640;
-const PUCK_R = 14, MALLET_R = 26, GOAL_W = 170, WIN_SCORE = 7;
+const PUCK_R = 15, MALLET_R = 32, GOAL_W = 170, WIN_SCORE = 7;
 const WALL_REST = 0.86, MALLET_REST = 0.92;
 const MAX_PUCK_SPEED = 1400;
 const MIN_PUCK_SPEED = 175;     // while in play the puck never crawls to a stop (no dead/corner-stuck puck)
@@ -313,7 +314,7 @@ const S = {
   shake: 0, sparks: [], trail: [],
   raf: 0, lastTs: 0, lastBroadcast: 0, lastMalletSend: 0,
   myMalletTarget: null, pointerDown: false,
-  stuckT: 0, stuckAnchor: { x: W/2, y: H/2 },
+  stuckT: 0, stuckAnchor: { x: W/2, y: H/2 }, pingMs: 0, lastPingAt: 0,
 };
 const DIFF = { easy: { speed: 400, err: 26 }, normal: { speed: 580, err: 12 }, hard: { speed: 820, err: 4 } };
 
@@ -563,8 +564,9 @@ function drawGoal(y, color, label) {
 }
 function drawMallet(m, color, isMe) {
   const s = toScreen(m.x, m.y);
-  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = isMe ? 22 : 14;
-  ctx.fillStyle = '#0b0e26'; ctx.beginPath(); ctx.arc(s.x, s.y, MALLET_R, 0, Math.PI * 2); ctx.fill();
+  const r = isMe ? 30 : 34; // opponent mallet drawn bigger; shared physics hitbox is MALLET_R for both
+  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = isMe ? 24 : 16;
+  ctx.fillStyle = '#0b0e26'; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
   ctx.lineWidth = 5; ctx.strokeStyle = color; ctx.stroke();
   ctx.fillStyle = color; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
@@ -607,7 +609,15 @@ function updateScoreboard() {
 function loop(ts) {
   S.raf = requestAnimationFrame(loop);
   const dt = Math.min(0.033, (ts - S.lastTs) / 1000 || 0.016); S.lastTs = ts;
+  // Ping measurement: both players ping every 2s, replies update the PING badge (onSys 'pong').
+  if ((S.mode === 'host' || S.mode === 'guest') && channel && ts - S.lastPingAt > 2000) {
+    S.lastPingAt = ts;
+    sendSys({ type: 'ping', from: S.role, t: performance.now() });
+  }
   const authoritative = S.mode === 'host' || S.mode === 'solo';
+  // Decay my own mallet velocity while the pointer is still (no stale-velocity launches).
+  const localM = S.mode === 'guest' ? S.m[S.role] : (authoritative ? S.m[1] : null);
+  if (localM) { const decay = Math.pow(0.0005, dt); localM.vx *= decay; localM.vy *= decay; }
 
   if (authoritative) {
     if (S.phase === 'countdown') {
@@ -622,19 +632,30 @@ function loop(ts) {
       S.phaseT += dt;
       if (S.phaseT > 1.4) startCountdown(true);
     }
-    // host broadcasts state ~30Hz
-    if (S.mode === 'host' && ts - S.lastBroadcast > 33) { S.lastBroadcast = ts; broadcastState(); }
-    // host disconnect watchdog
-    if (S.mode === 'host' && S.phase === 'playing' && S.guestPresent && performance.now() - S.lastGuestMalletAt > 5000) showDisconnect();
+    // host broadcasts state ~60Hz (every frame) for near-instant guest updates
+    if (S.mode === 'host' && ts - S.lastBroadcast > 15) { S.lastBroadcast = ts; broadcastState(); }
+    // host disconnect watchdog (guest now heartbeats mallet at 60Hz, so 9s silence = truly gone/backgrounded)
+    if (S.mode === 'host' && S.phase === 'playing' && S.guestPresent && performance.now() - S.lastGuestMalletAt > 9000) showDisconnect();
   } else if (S.mode === 'guest') {
-    // guest watchdog: no state for 5s during play
-    if (S.phase === 'playing' && performance.now() - S.lastStateAt > 5000) showDisconnect();
-    // smooth interpolation toward latest state
+    // Stream my mallet EVERY frame (~60Hz): smoother for the host AND a heartbeat,
+    // so a still finger/mouse is never mistaken for leaving.
+    if (S.phase === 'playing' || S.phase === 'countdown') {
+      const me = S.m[S.role];
+      sendBroadcast('mallet', { player: S.role, x: me.x, y: me.y, vx: me.vx, vy: me.vy });
+    }
+    // guest watchdog: host broadcasts every frame; 9s of true silence = gone/backgrounded
+    if (S.phase === 'playing' && performance.now() - S.lastStateAt > 9000) showDisconnect();
+    // Fast follow + velocity extrapolation by ~measured ping/2: feels near-instant, no rubber-banding.
     if (S.target) {
-      const k = 1 - Math.pow(0.0001, dt);
-      S.puck.x += (S.target.puck.x - S.puck.x) * k; S.puck.y += (S.target.puck.y - S.puck.y) * k;
+      const age = Math.min(0.12, (performance.now() - S.lastStateAt) / 1000);
+      const ahead = Math.min(0.18, age + ((S.pingMs || 80) / 2000));
+      const k = 1 - Math.pow(1e-7, dt);
+      S.puck.x += ((S.target.puck.x + S.target.puck.vx * ahead) - S.puck.x) * k;
+      S.puck.y += ((S.target.puck.y + S.target.puck.vy * ahead) - S.puck.y) * k;
       const opp = S.role === 1 ? 2 : 1;
-      S.m[opp].x += (S.target.m[opp].x - S.m[opp].x) * k; S.m[opp].y += (S.target.m[opp].y - S.m[opp].y) * k;
+      const om = S.target.m[opp];
+      S.m[opp].x += ((om.x + (om.vx || 0) * ahead) - S.m[opp].x) * k;
+      S.m[opp].y += ((om.y + (om.vy || 0) * ahead) - S.m[opp].y) * k;
     }
   }
   render(dt);
@@ -664,10 +685,7 @@ function onPointer(e) {
   lastPointer = pos; lastPointerT = now;
   me.x = pos.x; me.y = pos.y;
   clampMallet(me, S.role);
-  if (S.mode === 'guest' && now - S.lastMalletSend > 33) {
-    S.lastMalletSend = now;
-    sendBroadcast('mallet', { player: S.role, x: me.x, y: me.y, vx: me.vx, vy: me.vy });
-  }
+  // (Guest mallet streaming happens every frame in the main loop — see loop().)
 }
 canvas.addEventListener('pointerdown', e => { S.pointerDown = true; canvas.setPointerCapture(e.pointerId); onPointer(e); });
 canvas.addEventListener('pointermove', e => { if (S.pointerDown || e.pointerType === 'mouse') onPointer(e); });
@@ -681,6 +699,7 @@ document.addEventListener('touchmove', e => { if (S.mode === 'solo' || S.mode ==
    ============================================================ */
 let sb = null, channel = null, playerId = Math.random().toString(36).slice(2) + Date.now().toString(36);
 let joinTimer = null;
+let disconnectTimer = null;
 
 function netStatus(ok, label) { $('net-dot').className = 'dot ' + (ok ? 'on' : 'off'); $('net-label').textContent = label; }
 function initSupabase() {
@@ -694,11 +713,32 @@ function sendSys(payload) { sendBroadcast('sys', payload); }
 function broadcastState() {
   sendBroadcast('state', {
     puck: { x: S.puck.x, y: S.puck.y, vx: S.puck.vx, vy: S.puck.vy },
-    m1: { x: S.m[1].x, y: S.m[1].y }, m2: { x: S.m[2].x, y: S.m[2].y },
+    m1: { x: S.m[1].x, y: S.m[1].y, vx: S.m[1].vx, vy: S.m[1].vy }, m2: { x: S.m[2].x, y: S.m[2].y, vx: S.m[2].vx, vy: S.m[2].vy },
     s1: S.score[1], s2: S.score[2], phase: S.phase, serveDir: S.serveDir, t: Date.now(),
   });
 }
 
+function scheduleDisconnectCheck() {
+  // Presence 'leave' can be a brief websocket flap/reconnect. Wait 5s, then declare
+  // a disconnect only if the peer is still absent from presence or truly silent.
+  // Any mallet/state/presence traffic meanwhile cancels this (clearDisconnectCheck).
+  if (disconnectTimer) return;
+  disconnectTimer = setTimeout(() => {
+    disconnectTimer = null;
+    if (S.mode === 'lobby' || S.phase === 'idle') return;
+    const members = presenceMembers();
+    const peerPresent = S.mode === 'host' ? members.some(m => m.role === 2) : (S.mode === 'guest' ? members.length > 1 : false);
+    const silentFor = S.mode === 'host' ? performance.now() - S.lastGuestMalletAt : performance.now() - S.lastStateAt;
+    if (!peerPresent || silentFor > 9000) showDisconnect();
+  }, 5000);
+}
+function clearDisconnectCheck() { if (disconnectTimer) { clearTimeout(disconnectTimer); disconnectTimer = null; } }
+function hideDisconnectIfVisible() {
+  if (!$('ov-disconnect').classList.contains('hidden')) {
+    $('ov-disconnect').classList.add('hidden');
+    $('status-line').textContent = 'Reconnected — play on!';
+  }
+}
 function presenceMembers() {
   if (!channel) return [];
   // Supabase presenceState() is { key: [metadata, ...] } — flatten the per-key arrays.
@@ -739,14 +779,21 @@ function openChannel(pin, onReady) {
     .on('broadcast', { event: 'mallet' }, ({ payload }) => {
       if (S.mode !== 'host' || !payload) return;
       const m = S.m[payload.player]; if (!m) return;
-      m.x = payload.x; m.y = payload.y; m.vx = payload.vx || 0; m.vy = payload.vy || 0;
+      // Advance by ~half the measured ping: react to where the guest mallet is NOW.
+      const ahead = Math.min(0.12, (S.pingMs || 80) / 2000);
+      m.vx = payload.vx || 0; m.vy = payload.vy || 0;
+      m.x = payload.x + m.vx * ahead; m.y = payload.y + m.vy * ahead;
       clampMallet(m, payload.player);
       S.lastGuestMalletAt = performance.now();
+      clearDisconnectCheck();
+      hideDisconnectIfVisible();
     })
     .on('broadcast', { event: 'state' }, ({ payload }) => {
       if (S.mode !== 'guest' || !payload) return;
       S.lastStateAt = performance.now();
       clearJoinTimer();
+      clearDisconnectCheck();
+      hideDisconnectIfVisible();
       S.target = { puck: payload.puck, m: [null, payload.m1, payload.m2] };
       S.score[1] = payload.s1; S.score[2] = payload.s2; updateScoreboard();
       if (payload.phase !== S.phase) {
@@ -760,14 +807,15 @@ function openChannel(pin, onReady) {
     })
     .on('broadcast', { event: 'sys' }, ({ payload }) => onSys(payload))
     .on('presence', { event: 'sync' }, () => {
+      if (S.mode === 'guest') { if (presenceMembers().length > 1) clearDisconnectCheck(); return; }
       if (S.mode !== 'host') return;
       const guest = presenceMembers().find(m => m.role === 2);
       if (guest) handleGuestJoined(guest.playerId);
     })
     .on('presence', { event: 'leave' }, ({ key }) => {
       if (key === playerId) return;
-      if (S.mode === 'host' && S.guestPresent && (S.phase === 'playing' || S.phase === 'countdown')) showDisconnect();
-      if (S.mode === 'guest' && S.phase === 'playing') showDisconnect();
+      // Might be a brief reconnect flap — verify after a grace period (see scheduleDisconnectCheck).
+      if (S.phase === 'playing' || S.phase === 'countdown') scheduleDisconnectCheck();
     })
     .subscribe(async status => {
       if (status === 'SUBSCRIBED') {
@@ -784,6 +832,14 @@ function closeChannel() {
 }
 function onSys(p) {
   if (!p) return;
+  if (p.type === 'ping') { sendSys({ type: 'pong', from: p.from, t: p.t }); return; }
+  if (p.type === 'pong' && p.from === S.role) {
+    const ms = Math.max(0, Math.round(performance.now() - p.t));
+    S.pingMs = ms;
+    const el = $('ping-badge');
+    if (el) { el.textContent = 'PING ' + ms + 'ms'; el.style.color = ms < 120 ? '#2ee6a8' : (ms < 250 ? '#ffd166' : '#ff8fa3'); }
+    return;
+  }
   if (p.type === 'join' && S.mode === 'host') {
     const sameGuest = p.playerId && S.guestId && p.playerId === S.guestId;
     if ((S.guestPresent && !sameGuest) || S.phase !== 'idle') { sendSys({ type: 'reject', reason: S.phase !== 'idle' ? 'started' : 'full' }); return; }
@@ -830,6 +886,7 @@ function cleanupToLobby() {
   try { sendSys({ type: 'leave' }); } catch (e) {}
   closeChannel();
   cancelAnimationFrame(S.raf); S.raf = 0;
+  clearDisconnectCheck();
   S.mode = 'lobby'; S.phase = 'idle'; S.pin = null; S.guestPresent = false; S.guestId = null; S.target = null;
   S.score = [0, 0, 0]; S.rematchRequested = false; S.rematchPending = false;
   show('screen-lobby');
