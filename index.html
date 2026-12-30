@@ -274,6 +274,10 @@ const WALL_REST = 0.86, MALLET_REST = 0.92;
 const MAX_PUCK_SPEED = 1400;
 const MIN_PUCK_SPEED = 175;     // while in play the puck never crawls to a stop (no dead/corner-stuck puck)
 const POST_R = 6;
+const MALLET_PAD = PUCK_R * 2;  // mallet edge keeps >= one puck diameter clear of outer walls: puck can never be wedged thinner than itself
+const CORNER_R = 26;             // rounded table corners (visual surface radius matches physics)
+const MAGNUS_K = 0.03;           // spin curve strength (accel per rad/s of spin per px/s of velocity)
+const MAGNUS_MAX = 420;          // cap on Magnus acceleration, px/s^2
 
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
@@ -332,9 +336,9 @@ const S = {
 const DIFF = { easy: { speed: 400, err: 26 }, normal: { speed: 580, err: 12 }, hard: { speed: 820, err: 4 } };
 
 function resetPositions(serveDir) {
-  S.puck = { x: W/2, y: H/2, vx: 0, vy: 0 };
-  S.m[1] = { x: W/2, y: H - 90, vx: 0, vy: 0 };
-  S.m[2] = { x: W/2, y: 90, vx: 0, vy: 0 };
+  S.puck = { x: W/2, y: H/2, vx: 0, vy: 0, spin: 0, angle: 0 };
+  S.m[1] = { x: W/2, y: H - 90, vx: 0, vy: 0, tx: W/2, ty: H - 90 };
+  S.m[2] = { x: W/2, y: 90, vx: 0, vy: 0, tx: W/2, ty: 90 };
   S.serveDir = serveDir; S.trail = []; S.stuckT = 0; S.stuckAnchor = { x: W/2, y: H/2 };
 }
 function startCountdown(short) {
@@ -346,36 +350,75 @@ function servePuck() {
   const a = (Math.random() - 0.5) * 0.9; // angle spread
   const sp = 260;
   S.puck.vx = Math.sin(a) * sp; S.puck.vy = Math.cos(a) * sp * S.serveDir;
+  S.puck.spin = 0;
   S.phase = 'playing';
   $('ov-countdown').classList.add('hidden');
 }
 
 /* ---------------- Physics (host / solo authoritative) ---------------- */
-function clampMallet(m, player) {
-  m.x = Math.max(FX + MALLET_R, Math.min(W - FX - MALLET_R, m.x));
-  if (player === 1) m.y = Math.max(H/2 + MALLET_R, Math.min(H - FY - MALLET_R, m.y));
-  else m.y = Math.max(FY + MALLET_R, Math.min(H/2 - MALLET_R, m.y));
+function malletBounds(player) {
+  const minX = FX + MALLET_R + MALLET_PAD, maxX = W - FX - MALLET_R - MALLET_PAD;
+  if (player === 1) return { minX, maxX, minY: H/2 + MALLET_R, maxY: H - FY - MALLET_R - MALLET_PAD };
+  return { minX, maxX, minY: FY + MALLET_R + MALLET_PAD, maxY: H/2 - MALLET_R };
 }
-function collideMallet(m) {
+function clampMallet(m, player) {
+  const b = malletBounds(player);
+  m.x = Math.max(b.minX, Math.min(b.maxX, m.x));
+  m.y = Math.max(b.minY, Math.min(b.maxY, m.y));
+}
+function setMalletTarget(m, player, x, y) {
+  const b = malletBounds(player);
+  m.tx = Math.max(b.minX, Math.min(b.maxX, x));
+  m.ty = Math.max(b.minY, Math.min(b.maxY, y));
+}
+function clampSpeed(p) {
+  const sp = Math.hypot(p.vx, p.vy);
+  if (sp > MAX_PUCK_SPEED) { p.vx *= MAX_PUCK_SPEED / sp; p.vy *= MAX_PUCK_SPEED / sp; }
+}
+function surfaceBounce(p, nx, ny, svx, svy, rest, mu) {
+  // Reflect velocity relative to a (possibly moving) surface with restitution,
+  // tangential friction, and spin rolled toward the no-slip value.
+  // t = perp(n) in screen coords; contact tangential velocity = vt - omega*R.
+  const txp = -ny, typ = nx;
+  const rvx = p.vx - svx, rvy = p.vy - svy;
+  const vn = rvx * nx + rvy * ny;
+  if (vn >= 0) return 0;
+  const vt = rvx * txp + rvy * typ;
+  const nvn = -vn * rest;
+  const nvt = vt * (1 - mu);
+  p.vx = svx + nx * nvn + txp * nvt;
+  p.vy = svy + ny * nvn + typ * nvt;
+  p.spin += (vt / PUCK_R - p.spin) * 0.30;
+  if (p.spin > 40) p.spin = 40; else if (p.spin < -40) p.spin = -40;
+  return -vn;
+}
+function collideMalletSwept(m, prevX, prevY, mvx, mvy) {
+  // Swept circle vs capsule: closest point on this sub-step's mallet path
+  // segment (inflated by mallet+puck radii) to the puck centre. Fast flicks
+  // cannot tunnel through the puck.
   const p = S.puck;
-  let dx = p.x - m.x, dy = p.y - m.y;
-  let d = Math.hypot(dx, dy), min = PUCK_R + MALLET_R;
-  if (d === 0) { dx = 0; dy = -1; d = 1; }
-  if (d < min) {
-    const nx = dx / d, ny = dy / d;
-    p.x = m.x + nx * min; p.y = m.y + ny * min;
-    const rvx = p.vx - m.vx, rvy = p.vy - m.vy;
-    const vn = rvx * nx + rvy * ny;
-    if (vn < 0) {
-      p.vx -= (1 + MALLET_REST) * vn * nx;
-      p.vy -= (1 + MALLET_REST) * vn * ny;
-      p.vx += m.vx * 0.25; p.vy += m.vy * 0.25; // extra swipe power
-      const sp = Math.hypot(p.vx, p.vy);
-      if (sp > MAX_PUCK_SPEED) { p.vx *= MAX_PUCK_SPEED / sp; p.vy *= MAX_PUCK_SPEED / sp; }
-      ensureMinSpeed(p);
-      const impact = Math.min(1, Math.abs(vn) / 900);
-      if (impact > 0.12) { sfx.hit(impact); spawnSparks(p.x, p.y, impact); if (impact > 0.55) S.shake = Math.min(10, impact * 10); }
-    }
+  const dx = m.x - prevX, dy = m.y - prevY;
+  const len2 = dx * dx + dy * dy;
+  let tt = 0;
+  if (len2 > 1e-6) tt = Math.max(0, Math.min(1, ((p.x - prevX) * dx + (p.y - prevY) * dy) / len2));
+  const cx = prevX + dx * tt, cy = prevY + dy * tt;
+  let nx = p.x - cx, ny = p.y - cy;
+  let d = Math.hypot(nx, ny);
+  const min = PUCK_R + MALLET_R;
+  if (d >= min) return;
+  if (d < 0.001) {
+    nx = p.x - m.x; ny = p.y - m.y; d = Math.hypot(nx, ny);
+    if (d < 0.001) { nx = 0; ny = p.y < m.y ? -1 : 1; d = 1; }
+  }
+  nx /= d; ny /= d;
+  p.x = cx + nx * min; p.y = cy + ny * min;
+  const impactVn = surfaceBounce(p, nx, ny, mvx, mvy, MALLET_REST, 0.18);
+  if (impactVn > 0) {
+    p.vx += mvx * 0.22; p.vy += mvy * 0.22; // a touch of swipe power
+    clampSpeed(p);
+    ensureMinSpeed(p);
+    const impact = Math.min(1, impactVn / 900);
+    if (impact > 0.12) { sfx.hit(impact); spawnSparks(p.x, p.y, impact); if (impact > 0.55) S.shake = Math.min(10, impact * 10); }
   }
 }
 /* ---- Anti-stuck guarantees ---------------------------------------------
@@ -409,8 +452,7 @@ function collidePost(px, py) {
   if (d < min) {
     const nx = dx / d, ny = dy / d;
     p.x = px + nx * min; p.y = py + ny * min;
-    const vn = p.vx * nx + p.vy * ny;
-    if (vn < 0) { p.vx -= (1 + WALL_REST) * vn * nx; p.vy -= (1 + WALL_REST) * vn * ny; ensureMinSpeed(p); sfx.wall(); }
+    if (surfaceBounce(p, nx, ny, 0, 0, WALL_REST, 0.12)) { ensureMinSpeed(p); sfx.wall(); }
   }
 }
 function clampPuck(p) {
@@ -419,27 +461,120 @@ function clampPuck(p) {
   if (!inGoalX) p.y = Math.max(FY + PUCK_R, Math.min(H - FY - PUCK_R, p.y));
   else p.y = Math.max(FY - PUCK_R, Math.min(H - FY + PUCK_R, p.y));
 }
-function stepPhysicsOnce(dt) {
-  const p = S.puck;
-  const f = Math.pow(0.72, dt); p.vx *= f; p.vy *= f;   // gentle friction, floored by ensureMinSpeed
-  ensureMinSpeed(p);
-  p.x += p.vx * dt; p.y += p.vy * dt;
-  if (p.x < FX + PUCK_R) { p.x = FX + PUCK_R; p.vx = Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
-  if (p.x > W - FX - PUCK_R) { p.x = W - FX - PUCK_R; p.vx = -Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+function collideWalls(p) {
+  // Returns 'g1'/'g2' when a goal is scored, else null. Walls are absolute:
+  // they resolve after mallets and override any mallet push.
+  if (p.x < FX + PUCK_R) { p.x = FX + PUCK_R; if (surfaceBounce(p, 1, 0, 0, 0, WALL_REST, 0.12)) sfx.wall(); }
+  else if (p.x > W - FX - PUCK_R) { p.x = W - FX - PUCK_R; if (surfaceBounce(p, -1, 0, 0, 0, WALL_REST, 0.12)) sfx.wall(); }
   const gx0 = W/2 - GOAL_W/2, gx1 = W/2 + GOAL_W/2;
   const inGoalX = p.x > gx0 && p.x < gx1;
   if (p.y < FY + PUCK_R) {
-    if (inGoalX && p.y < FY - PUCK_R * 0.4) { onGoal(1); return; }
-    if (!inGoalX) { p.y = FY + PUCK_R; p.vy = Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+    if (inGoalX && p.y < FY - PUCK_R * 0.4) return 'g1';
+    if (!inGoalX) { p.y = FY + PUCK_R; if (surfaceBounce(p, 0, 1, 0, 0, WALL_REST, 0.12)) sfx.wall(); }
   }
-  if (p.y > H - FY - PUCK_R) {
-    if (inGoalX && p.y > H - FY + PUCK_R * 0.4) { onGoal(2); return; }
-    if (!inGoalX) { p.y = H - FY - PUCK_R; p.vy = -Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  else if (p.y > H - FY - PUCK_R) {
+    if (inGoalX && p.y > H - FY + PUCK_R * 0.4) return 'g2';
+    if (!inGoalX) { p.y = H - FY - PUCK_R; if (surfaceBounce(p, 0, -1, 0, 0, WALL_REST, 0.12)) sfx.wall(); }
   }
-  collidePost(gx0, FY); collidePost(gx1, FY);
-  collidePost(gx0, H - FY); collidePost(gx1, H - FY);
-  collideMallet(S.m[1]); collideMallet(S.m[2]);
+  return null;
+}
+function collideCorners(p) {
+  // Rounded corners: the puck centre rides an arc of radius CORNER_R-PUCK_R
+  // around each corner centre, so a pinched puck squirts out along the curve
+  // instead of jamming into a 90-degree vertex.
+  const lim = CORNER_R - PUCK_R;
+  const arcs = [
+    { cx: FX + CORNER_R, cy: FY + CORNER_R },
+    { cx: W - FX - CORNER_R, cy: FY + CORNER_R },
+    { cx: FX + CORNER_R, cy: H - FY - CORNER_R },
+    { cx: W - FX - CORNER_R, cy: H - FY - CORNER_R },
+  ];
+  for (const a of arcs) {
+    const inX = a.cx < W/2 ? p.x < a.cx : p.x > a.cx;
+    const inY = a.cy < H/2 ? p.y < a.cy : p.y > a.cy;
+    if (!inX || !inY) continue;
+    const dx = p.x - a.cx, dy = p.y - a.cy;
+    const d = Math.hypot(dx, dy);
+    if (d > lim && d > 0.001) {
+      const nx = dx / d, ny = dy / d;
+      p.x = a.cx + nx * lim; p.y = a.cy + ny * lim;
+      if (surfaceBounce(p, nx, ny, 0, 0, WALL_REST, 0.12)) sfx.wall();
+    }
+  }
+}
+function stepPhysicsOnce(h, mal, vel) {
+  const p = S.puck;
+  if (p.spin === undefined) p.spin = 0;
+  // Magnus curve from spin
+  if (p.spin) {
+    let ax = -p.vy * p.spin * MAGNUS_K, ay = p.vx * p.spin * MAGNUS_K;
+    const am = Math.hypot(ax, ay);
+    if (am > MAGNUS_MAX) { ax *= MAGNUS_MAX / am; ay *= MAGNUS_MAX / am; }
+    p.vx += ax * h; p.vy += ay * h;
+  }
+  // Air-cushion damping (frame-rate independent, ~0.998/frame at 60fps)
+  // and spin decay (~0.995/frame), floored by ensureMinSpeed.
+  const damp = Math.exp(-0.12 * h);
+  p.vx *= damp; p.vy *= damp;
+  p.spin *= Math.exp(-0.30 * h);
+  if (Math.abs(p.spin) < 0.05) p.spin = 0;
+  p.angle = (p.angle || 0) + p.spin * h;
+  ensureMinSpeed(p);
+  clampSpeed(p);
+  p.x += p.vx * h; p.y += p.vy * h;
+  // Spec order: mallet (swept) first; walls are the absolute override after.
+  collideMalletSwept(S.m[1], mal[1].px, mal[1].py, vel[1].vx, vel[1].vy);
+  collideMalletSwept(S.m[2], mal[2].px, mal[2].py, vel[2].vx, vel[2].vy);
+  const goal = collideWalls(p);
+  if (goal) { onGoal(goal === 'g1' ? 1 : 2); return; }
+  collideCorners(p);
+  collidePost(W/2 - GOAL_W/2, FY); collidePost(W/2 + GOAL_W/2, FY);
+  collidePost(W/2 - GOAL_W/2, H - FY); collidePost(W/2 + GOAL_W/2, H - FY);
   clampPuck(p);
+  // Final separation guarantee: a puck shoved forward along a fast mallet's
+  // path (or squeezed by a post/corner after the mallet pass) can end a
+  // sub-step closer than contact distance to a mallet centre. Push it out
+  // positionally so puck and mallet NEVER overlap at rest, in any frame.
+  // If the puck violates BOTH mallets (pinched between them at the centre
+  // line), place it analytically at the equal-distance point beside the
+  // centre line — exactly contact distance from both, no oscillation.
+  {
+    const R = PUCK_R + MALLET_R;
+    const pushOut = m => {
+      let dx = p.x - m.x, dy = p.y - m.y;
+      let d = Math.hypot(dx, dy);
+      if (d < R) {
+        if (d < 0.001) { dx = 0; dy = p.y < m.y ? -1 : 1; d = 1; }
+        p.x = m.x + dx / d * R; p.y = m.y + dy / d * R;
+      }
+    };
+    let pushedOnce = false;
+    for (let pass = 0; pass < 3; pass++) {
+      const m1 = S.m[1], m2 = S.m[2];
+      const d1 = Math.hypot(p.x - m1.x, p.y - m1.y);
+      const d2 = Math.hypot(p.x - m2.x, p.y - m2.y);
+      if (d1 >= R && d2 >= R) break;
+      // Both violated, or still violating after a push (puck ping-ponging
+      // between the two circles): place analytically, exactly satisfied.
+      if ((d1 < R && d2 < R) || pushedOnce) {
+        const mx = (m1.x + m2.x) / 2, my = (m1.y + m2.y) / 2;
+        let ux = m2.x - m1.x, uy = m2.y - m1.y;
+        const cd = Math.hypot(ux, uy) || 0.001;
+        ux /= cd; uy /= cd;
+        const vx = -uy, vy = ux;
+        let side = (p.x - mx) * vx + (p.y - my) * vy;
+        if (Math.abs(side) < 1) side = p.vx * vx + p.vy * vy;
+        if (Math.abs(side) < 0.001) side = 1;
+        const hh = Math.sqrt(Math.max(0, R * R - (cd / 2) * (cd / 2)));
+        p.x = mx + vx * hh * Math.sign(side);
+        p.y = my + vy * hh * Math.sign(side);
+        break;
+      }
+      if (d1 < R) pushOut(m1); else pushOut(m2);
+      pushedOnce = true;
+    }
+  }
+  ensureMinSpeed(p); // sub-step ends at or above the never-dead floor, always
 }
 function rescuePuck(p) {
   // Guarantee escape even if a mallet is pinning the puck in a corner:
@@ -469,11 +604,37 @@ function rescuePuck(p) {
 }
 function physicsStep(dt) {
   const p = S.puck;
+  dt = Math.max(dt, 0.0001);
   if (!S.stuckAnchor) S.stuckAnchor = { x: p.x, y: p.y };
-  const sp = Math.hypot(p.vx, p.vy);
-  const steps = Math.max(1, Math.min(6, Math.ceil(sp * dt / 9)));
-  const sdt = dt / steps;
-  for (let i = 0; i < steps; i++) { stepPhysicsOnce(sdt); if (S.phase !== 'playing') return; }
+  // Mallets travel from their frame-start spots to this frame's targets,
+  // interpolated across sub-steps (swept collision along the way).
+  const mal = [null];
+  for (let i = 1; i <= 2; i++) {
+    const m = S.m[i], b = malletBounds(i);
+    const tx = Math.max(b.minX, Math.min(b.maxX, m.tx ?? m.x));
+    const ty = Math.max(b.minY, Math.min(b.maxY, m.ty ?? m.y));
+    const sx = Math.max(b.minX, Math.min(b.maxX, m.x));
+    const sy = Math.max(b.minY, Math.min(b.maxY, m.y));
+    mal[i] = { m, sx, sy, px: sx, py: sy, tx, ty };
+    m.x = sx; m.y = sy; // snap start into bounds (e.g. right after reset)
+  }
+  const N = Math.max(1, Math.min(16, Math.ceil(dt / (1 / 480))));
+  const h = dt / N;
+  const vel = [null, { vx: 0, vy: 0 }, { vx: 0, vy: 0 }];
+  for (let k = 1; k <= N; k++) {
+    const f = k / N;
+    for (let i = 1; i <= 2; i++) {
+      const o = mal[i], m = o.m;
+      o.px = m.x; o.py = m.y;
+      m.x = o.sx + (o.tx - o.sx) * f;
+      m.y = o.sy + (o.ty - o.sy) * f;
+      vel[i].vx = (m.x - o.px) / h; vel[i].vy = (m.y - o.py) / h;
+      m.vx = vel[i].vx; m.vy = vel[i].vy;
+    }
+    stepPhysicsOnce(h, mal, vel);
+    if (S.phase !== 'playing') return;
+  }
+  for (let i = 1; i <= 2; i++) { const o = mal[i]; o.m.vx = (o.m.x - o.sx) / dt; o.m.vy = (o.m.y - o.sy) / dt; }
   // Positional watchdog: barely moved for ~0.9s -> nudge back into play toward centre.
   if (Math.hypot(p.x - S.stuckAnchor.x, p.y - S.stuckAnchor.y) > 26) { S.stuckAnchor = { x: p.x, y: p.y }; S.stuckT = 0; }
   else {
@@ -485,7 +646,7 @@ function onGoal(scorer) {
   S.score[scorer]++;
   S.serveDir = scorer === 1 ? -1 : 1; // serve toward player who conceded
   S.phase = 'goal'; S.phaseT = 0;
-  S.puck.vx = 0; S.puck.vy = 0;
+  S.puck.vx = 0; S.puck.vy = 0; S.puck.spin = 0;
   S.shake = 12;
   const mine = scorer === S.role;
   sfx.goal(mine);
@@ -507,10 +668,10 @@ function aiStep(dt) {
   const dx = tx - ai.x, dy = ty - ai.y, dist = Math.hypot(dx, dy);
   if (dist > 2) {
     const step = Math.min(dist, d.speed * dt);
-    ai.vx = (dx / dist) * d.speed; ai.vy = (dy / dist) * d.speed;
-    ai.x += (dx / dist) * step; ai.y += (dy / dist) * step;
-  } else { ai.vx = 0; ai.vy = 0; }
-  clampMallet(ai, 2);
+    setMalletTarget(ai, 2, ai.x + (dx / dist) * step, ai.y + (dy / dist) * step);
+  } else {
+    setMalletTarget(ai, 2, ai.x, ai.y);
+  }
 }
 
 /* ---------------- Rendering ---------------- */
@@ -560,7 +721,7 @@ function drawTable() {
   rrPath(FX - 3, FY - 3, W - 2 * (FX - 3), H - 2 * (FY - 3), 13);
   ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
   // White dotted surface
-  rrPath(FX, FY, W - 2 * FX, H - 2 * FY, 10);
+  rrPath(FX, FY, W - 2 * FX, H - 2 * FY, CORNER_R);
   ctx.fillStyle = '#f5f4ef'; ctx.fill();
   ctx.fillStyle = getDotPattern(); ctx.fill();
   // Red markings: centre line, centre circle, goal creases
@@ -640,6 +801,11 @@ function render(dt) {
   ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,.8)';
   ctx.beginPath(); ctx.arc(ps.x - 5, ps.y - 6, 3.5, 0, Math.PI * 2); ctx.fill();
+  { // spin dimple: makes the puck's rotation visible
+    const ms = toScreen(S.puck.x + Math.cos(S.puck.angle || 0) * PUCK_R * 0.55, S.puck.y + Math.sin(S.puck.angle || 0) * PUCK_R * 0.55);
+    ctx.fillStyle = 'rgba(255,255,255,.45)';
+    ctx.beginPath(); ctx.arc(ms.x, ms.y, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
   ctx.restore();
 }
@@ -666,6 +832,9 @@ function loop(ts) {
 
   if (authoritative) {
     if (S.phase === 'countdown') {
+      // Let players position mallets during the countdown (physics runs only in play).
+      if (S.m[1].tx !== undefined) { S.m[1].x = S.m[1].tx; S.m[1].y = S.m[1].ty; }
+      if (S.m[2].tx !== undefined) { S.m[2].x = S.m[2].tx; S.m[2].y = S.m[2].ty; }
       S.phaseT += dt;
       const v = Math.ceil(3 - S.phaseT);
       if (v !== S.countVal && v >= 0) { S.countVal = v; $('count-num').textContent = v === 0 ? 'GO!' : v; sfx.count(v === 0); }
@@ -695,8 +864,12 @@ function loop(ts) {
       const age = Math.min(0.12, (performance.now() - S.lastStateAt) / 1000);
       const ahead = Math.min(0.18, age + ((S.pingMs || 80) / 2000));
       const k = 1 - Math.pow(1e-7, dt);
-      S.puck.x += ((S.target.puck.x + S.target.puck.vx * ahead) - S.puck.x) * k;
-      S.puck.y += ((S.target.puck.y + S.target.puck.vy * ahead) - S.puck.y) * k;
+      const gspin = S.target.puck.spin || 0;
+      S.puck.spin += (gspin - (S.puck.spin || 0)) * Math.min(1, dt * 12);
+      S.puck.angle = (S.puck.angle || 0) + S.puck.spin * dt;
+      const gax = -S.target.puck.vy * gspin * MAGNUS_K, gay = S.target.puck.vx * gspin * MAGNUS_K;
+      S.puck.x += ((S.target.puck.x + S.target.puck.vx * ahead + 0.5 * gax * ahead * ahead) - S.puck.x) * k;
+      S.puck.y += ((S.target.puck.y + S.target.puck.vy * ahead + 0.5 * gay * ahead * ahead) - S.puck.y) * k;
       const opp = S.role === 1 ? 2 : 1;
       const om = S.target.m[opp];
       S.m[opp].x += ((om.x + (om.vx || 0) * ahead) - S.m[opp].x) * k;
@@ -728,8 +901,9 @@ function onPointer(e) {
     me.vx = me.vx * 0.5 + vx * 0.5; me.vy = me.vy * 0.5 + vy * 0.5;
   }
   lastPointer = pos; lastPointerT = now;
-  me.x = pos.x; me.y = pos.y;
-  clampMallet(me, S.role);
+  setMalletTarget(me, S.role, pos.x, pos.y);
+  if (S.mode === 'guest') { me.x = me.tx; me.y = me.ty; } // guest has no physicsStep: apply instantly
+  // (host/solo: physicsStep sweeps the mallet to the target across sub-steps)
   // (Guest mallet streaming happens every frame in the main loop — see loop().)
 }
 canvas.addEventListener('pointerdown', e => { S.pointerDown = true; canvas.setPointerCapture(e.pointerId); onPointer(e); });
@@ -769,7 +943,7 @@ function sendSys(payload) {
 }
 function broadcastState() {
   sendBroadcast('state', {
-    puck: { x: S.puck.x, y: S.puck.y, vx: S.puck.vx, vy: S.puck.vy },
+    puck: { x: S.puck.x, y: S.puck.y, vx: S.puck.vx, vy: S.puck.vy, spin: S.puck.spin || 0 },
     m1: { x: S.m[1].x, y: S.m[1].y, vx: S.m[1].vx, vy: S.m[1].vy }, m2: { x: S.m[2].x, y: S.m[2].y, vx: S.m[2].vx, vy: S.m[2].vy },
     s1: S.score[1], s2: S.score[2], phase: S.phase, serveDir: S.serveDir, t: Date.now(),
   });
@@ -837,8 +1011,7 @@ function handleMallet(payload) {
   // Advance by ~half the measured ping: react to where the guest mallet is NOW.
   const ahead = Math.min(0.12, (S.pingMs || 80) / 2000);
   m.vx = payload.vx || 0; m.vy = payload.vy || 0;
-  m.x = payload.x + m.vx * ahead; m.y = payload.y + m.vy * ahead;
-  clampMallet(m, payload.player);
+  setMalletTarget(m, payload.player, payload.x + m.vx * ahead, payload.y + m.vy * ahead);
   S.lastGuestMalletAt = performance.now();
   clearDisconnectCheck();
   hideDisconnectIfVisible();
