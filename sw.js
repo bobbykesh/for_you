@@ -1,6 +1,6 @@
 /* BAYOWA service worker — app-shell cache for installability + offline lobby.
    Realtime (Supabase) and other cross-origin requests are never intercepted. */
-const CACHE = 'bayowa-v8';
+const CACHE = 'bayowa-v9';
 const ASSETS = [
   './',
   './index.html',

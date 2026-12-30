@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>BAYOWA — Neon Air Hockey</title>
-<meta name="description" content="BAYOWA — Neon Air Hockey with private 6-digit PIN rooms. First to 7 wins." />
+<title>BAYOWA</title>
+<meta name="description" content="Air hockey. Online or local." />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -19,135 +19,86 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
-  body {
-    margin: 0;
-    font-family: 'Inter', system-ui, sans-serif;
-    background: #05060f;
-    color: #eef2ff;
-    overflow-x: hidden;
-    overscroll-behavior: none;
-  }
-  body::before {
-    content: '';
-    position: fixed; inset: 0;
-    background:
-      radial-gradient(600px 400px at 15% 10%, rgba(0,229,255,.14), transparent 60%),
-      radial-gradient(600px 400px at 85% 90%, rgba(255,45,149,.14), transparent 60%),
-      linear-gradient(180deg, #070818, #05060f);
-    pointer-events: none;
-  }
-  .wrap { position: relative; z-index: 1; max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; min-height: 100%; display: flex; flex-direction: column; }
-  h1.logo {
-    font-family: 'Orbitron', sans-serif; font-weight: 900; text-align: center;
-    font-size: clamp(28px, 7vw, 44px); margin: 18px 0 4px; letter-spacing: 2px;
-    background: linear-gradient(90deg, #00e5ff, #7c4dff, #ff2d95);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 0 18px rgba(0,229,255,.35));
-  }
-  .sub { text-align: center; color: #9aa3c7; font-size: 14px; margin: 0 0 22px; }
-  .card {
-    background: rgba(13,16,38,.82); border: 1px solid rgba(124,140,255,.22);
-    border-radius: 20px; padding: 22px; backdrop-filter: blur(8px);
-    box-shadow: 0 20px 50px rgba(0,0,0,.45);
-  }
-  .btn {
-    display: block; width: 100%; border: none; cursor: pointer;
-    padding: 16px 18px; border-radius: 14px; font-size: 16px; font-weight: 800;
-    margin: 10px 0; transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
-    touch-action: manipulation; font-family: inherit;
-  }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: #e9e7e1; color: #141414; overflow-x: hidden; overscroll-behavior: none; }
+  .wrap { position: relative; max-width: 560px; margin: 0 auto; padding: 28px 16px 40px; min-height: 100%; display: flex; flex-direction: column; }
+  h1.logo { font-family: 'Orbitron', sans-serif; font-weight: 900; text-align: center; font-size: 32px; letter-spacing: 8px; text-indent: 8px; margin: 8px 0 20px; color: #141414; }
+  .card { background: #f7f6f2; border: 1px solid #d9d6cc; border-radius: 20px; padding: 20px; box-shadow: 0 10px 30px rgba(20,20,20,.08); }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #55534c; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #a8a49a; }
+  .dot.on { background: #1d9e57; } .dot.off { background: #c1272d; }
+  .icon-btn { background: #fff; border: 1px solid #d9d6cc; color: #141414; border-radius: 999px; padding: 7px 12px; cursor: pointer; font-size: 13px; font-weight: 700; font-family: inherit; }
+  .name-input { width: 100%; border: 0; border-bottom: 2px solid #141414; background: transparent; padding: 10px 2px; font: inherit; font-size: 16px; outline: none; margin-bottom: 14px; color: #141414; }
+  .name-input::placeholder { color: #8a877f; }
+  .name-input:focus { border-color: #c1272d; }
+  .mode-row { display: flex; gap: 4px; background: #e4e1d8; border-radius: 999px; padding: 4px; margin-bottom: 10px; }
+  .mode-btn { flex: 1; padding: 10px 8px; border-radius: 999px; border: 0; background: transparent; color: #55534c; font-weight: 800; font-family: inherit; cursor: pointer; font-size: 14px; transition: background .2s ease, color .2s ease; }
+  .mode-btn.sel { background: #141414; color: #fff; }
+  #mode-hint { margin: 0 2px 12px; }
+  .btn { display: block; width: 100%; border: none; cursor: pointer; padding: 15px 18px; border-radius: 14px; font-size: 16px; font-weight: 800; margin: 10px 0; font-family: inherit; transition: transform .15s ease, box-shadow .15s ease, background .2s ease; }
+  .btn:hover { transform: translateY(-1px); }
   .btn:active { transform: scale(.98); }
-  .btn-primary { background: linear-gradient(135deg, #00e5ff, #2979ff); color: #02101f; box-shadow: 0 8px 24px rgba(0,229,255,.35); }
-  .btn-pink { background: linear-gradient(135deg, #ff2d95, #ff6ec7); color: #fff; box-shadow: 0 8px 24px rgba(255,45,149,.35); }
-  .btn-ghost { background: rgba(255,255,255,.07); color: #dbe4ff; border: 1px solid rgba(255,255,255,.16); }
-  .btn-danger { background: rgba(255,80,80,.14); color: #ff9a9a; border: 1px solid rgba(255,80,80,.35); }
+  .btn-primary { background: #141414; color: #fff; }
+  .btn-pink { background: #c1272d; color: #fff; }
+  .btn-ghost { background: #fff; color: #141414; border: 1px solid #cfccc2; }
+  .btn-danger { background: #fff; color: #c1272d; border: 1px solid #e3b3b5; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .row { display: flex; gap: 10px; }
-  .row > * { flex: 1; }
-  .pin-input {
-    width: 100%; padding: 16px; font-size: 28px; letter-spacing: 12px; text-align: center;
-    font-family: 'Orbitron', monospace; font-weight: 700; color: #00e5ff;
-    background: #070a1d; border: 2px solid rgba(0,229,255,.4); border-radius: 14px; outline: none;
-  }
-  .pin-input:focus { border-color: #00e5ff; box-shadow: 0 0 0 4px rgba(0,229,255,.15); }
-  .pin-input::placeholder { color: #3d4670; }
-  .err { color: #ff8fa3; font-size: 13px; min-height: 18px; margin: 8px 2px 0; text-align: center; }
-  .hint { color: #8b94b8; font-size: 13px; line-height: 1.6; }
-  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #888; }
-  .dot.on { background: #2ee6a8; box-shadow: 0 0 8px #2ee6a8; }
-  .dot.off { background: #ff5c5c; box-shadow: 0 0 8px #ff5c5c; }
-  .big-pin {
-    font-family: 'Orbitron', monospace; font-size: clamp(38px, 11vw, 52px); font-weight: 900; letter-spacing: 10px;
-    text-align: center; color: #00e5ff; text-shadow: 0 0 24px rgba(0,229,255,.6); margin: 14px 0;
-  }
-  .spinner { width: 34px; height: 34px; margin: 10px auto; border-radius: 50%; border: 4px solid rgba(255,255,255,.12); border-top-color: #00e5ff; animation: spin 1s linear infinite; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; }
+  .pin-input { width: 100%; padding: 15px; font-size: 26px; letter-spacing: 10px; text-align: center; font-family: 'Orbitron', monospace; font-weight: 700; color: #141414; background: #fff; border: 1.5px solid #141414; border-radius: 14px; outline: none; margin-top: 6px; }
+  .pin-input:focus { border-color: #c1272d; box-shadow: 0 0 0 3px rgba(193,39,45,.15); }
+  .pin-input::placeholder { color: #b8b4aa; }
+  .err { color: #b3261e; font-size: 13px; min-height: 18px; margin: 8px 2px 0; text-align: center; }
+  .hint { color: #6f6c63; font-size: 13px; line-height: 1.5; }
+  .big-pin { font-family: 'Orbitron', monospace; font-size: clamp(38px, 11vw, 52px); font-weight: 900; letter-spacing: 8px; text-align: center; color: #141414; margin: 10px 0 4px; }
+  .spinner { width: 30px; height: 30px; margin: 14px auto; border-radius: 50%; border: 3px solid #ddd9cf; border-top-color: #c1272d; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .hidden { display: none !important; }
-
+  .bt-results { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+  .bt-room { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #141414; background: #fff; color: #141414; font-size: 15px; font-family: inherit; cursor: pointer; text-align: left; animation: rise .3s ease both; }
+  .bt-room small { color: #c1272d; font-weight: 700; }
+  .diff-row { display: flex; gap: 8px; margin: 8px 0 4px; }
+  .diff-row button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #d9d6cc; background: #fff; color: #141414; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .diff-row button.sel { background: #141414; color: #fff; border-color: #141414; }
+  .install-hint { text-align: center; margin: 4px 2px 0; }
   /* Game screen */
-  #screen-game { padding: 6px 6px 10px; }
-  .scorebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 2px 6px; }
-  .score-box { flex: 1; text-align: center; padding: 5px 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
-  .score-box .who { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .85; }
-  .score-box .num { font-family: 'Orbitron', sans-serif; font-size: 21px; font-weight: 900; line-height: 1.05; }
-  .score-box.you { border-color: rgba(0,229,255,.5); } .score-box.you .num { color: #00e5ff; text-shadow: 0 0 14px rgba(0,229,255,.7); }
-  .score-box.opp { border-color: rgba(255,45,149,.5); } .score-box.opp .num { color: #ff2d95; text-shadow: 0 0 14px rgba(255,45,149,.7); }
-  .vs { font-family: 'Orbitron', sans-serif; font-weight: 900; color: #8b94b8; font-size: 13px; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
-  .topbar .pin-badge { font-family: 'Orbitron', monospace; font-size: 13px; color: #9aa3c7; }
-  .icon-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: #fff; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
-  .canvas-holder { position: relative; width: min(97vw, 500px, calc((100dvh - 150px) * 0.625)); margin: 0 auto; } /* bigger board, height-fit so BOTH goals always stay on screen */
-  canvas {
-    display: block; width: 100%; height: auto; border-radius: 18px;
-    touch-action: none; user-select: none; -webkit-user-select: none;
-    box-shadow: 0 0 0 2px rgba(0,229,255,.35), 0 0 40px rgba(0,229,255,.18), 0 24px 60px rgba(0,0,0,.6);
-    background: #0a0d24;
-  }
-  .overlay {
-    position: absolute; inset: 0; border-radius: 18px; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center; padding: 24px;
-    background: rgba(4,6,20,.82); backdrop-filter: blur(4px); z-index: 5;
-  }
-  .overlay h2 { font-family: 'Orbitron', sans-serif; margin: 0 0 8px; font-size: 30px; }
-  .overlay p { color: #aab3d6; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+  #screen-game { padding: 6px 2px 10px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+  .pin-badge { font-family: 'Orbitron', monospace; font-size: 12px; font-weight: 700; color: #55534c; letter-spacing: 1px; white-space: nowrap; }
+  .scoreline { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 8px; font-weight: 800; font-size: 15px; }
+  .scoreline .pname { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scoreline .pname.you { color: #232fd0; }
+  .scoreline .pname.opp { color: #c1272d; }
+  .canvas-holder { position: relative; width: min(97vw, 500px, calc((100dvh - 132px) * 0.625)); margin: 0 auto; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 20px; touch-action: none; user-select: none; -webkit-user-select: none; background: #f5f4ef; box-shadow: 0 18px 40px rgba(20,20,20,.22); }
+  .overlay { position: absolute; inset: 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(247,246,242,.94); z-index: 5; animation: pop .25s cubic-bezier(.22,1,.36,1) both; }
+  .overlay h2 { font-family: 'Orbitron', sans-serif; margin: 0 0 8px; font-size: 28px; }
+  .overlay p { color: #55534c; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
   .overlay .btn { max-width: 280px; }
-  .count-num { font-family: 'Orbitron', sans-serif; font-size: 84px; font-weight: 900; color: #fff; text-shadow: 0 0 30px #00e5ff; }
-  .goal-flash { position: absolute; inset: 0; border-radius: 18px; pointer-events: none; z-index: 4; opacity: 0; }
+  .count-num { font-family: 'Orbitron', sans-serif; font-size: 84px; font-weight: 900; color: #c1272d; animation: countpop .45s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes countpop { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: scale(1); } }
+  @keyframes pop { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: scale(1); } }
+  .goal-flash { position: absolute; inset: 0; border-radius: 20px; pointer-events: none; z-index: 4; opacity: 0; }
   .goal-flash.show { animation: flash .9s ease; }
   @keyframes flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
-  .status-line { text-align: center; font-size: 11px; color: #8b94b8; margin-top: 6px; min-height: 14px; }
-  details.howto { margin-top: 16px; }
-  details.howto summary { cursor: pointer; color: #9aa3c7; font-size: 13px; font-weight: 700; }
-  details.howto ul { color: #8b94b8; font-size: 13px; line-height: 1.7; padding-left: 18px; }
-  .diff-row { display: flex; gap: 8px; margin: 8px 0 4px; }
-  .diff-row button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: #dbe4ff; font-weight: 700; cursor: pointer; font-family: inherit; }
-  .diff-row button.sel { background: linear-gradient(135deg, #00e5ff, #2979ff); color: #02101f; border-color: transparent; }
-  .back-link { display: block; text-align: center; margin-top: 14px; color: #8b94b8; font-size: 13px; text-decoration: none; }
-  .install-hint { text-align: center; margin: 4px 2px 0; }
-  @media (orientation: landscape) and (max-height: 520px) {
-    #screen-game .canvas-holder { width: calc((100dvh - 104px) * 0.625); }
-    .status-line { display: none; }
-    .score-box .num { font-size: 19px; }
-  }
-  /* PWA update banner — shown to already-installed BAYOWA when a new version waits */
+  .status-line { text-align: center; font-size: 12px; color: #6f6c63; margin-top: 6px; min-height: 14px; }
+  /* Screen transitions */
+  #screen-lobby, #screen-waiting, #screen-game { animation: rise .35s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  /* Update banner */
   #update-banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; justify-content: center; pointer-events: none; }
-  #update-banner .update-card { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(520px, 100%); background: rgba(13,16,38,.97); border: 1px solid rgba(0,229,255,.45); border-radius: 16px; padding: 12px 14px; box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 24px rgba(0,229,255,.18); }
+  #update-banner .update-card { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(520px, 100%); background: #f7f6f2; border: 1.5px solid #141414; border-radius: 16px; padding: 12px 14px; box-shadow: 0 16px 40px rgba(20,20,20,.25); animation: rise .3s ease both; }
   #update-banner .update-text { flex: 1; min-width: 0; }
   #update-banner .update-text strong { display: block; font-size: 14px; }
-  #update-banner .update-text span { display: block; font-size: 12px; color: #9aa3c7; margin-top: 2px; line-height: 1.4; }
+  #update-banner .update-text span { display: block; font-size: 12px; color: #6f6c63; margin-top: 2px; line-height: 1.4; }
   #update-banner .update-actions { display: flex; gap: 8px; align-items: center; flex: none; }
-  #btn-update-later { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #dbe4ff; border-radius: 10px; padding: 10px 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
-  #btn-update-refresh { background: linear-gradient(135deg, #00e5ff, #2979ff); border: none; color: #02101f; border-radius: 10px; padding: 10px 14px; font-weight: 800; font-family: inherit; cursor: pointer; }
+  #btn-update-later { background: #fff; border: 1px solid #cfccc2; color: #141414; border-radius: 10px; padding: 10px 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  #btn-update-refresh { background: #141414; border: none; color: #fff; border-radius: 10px; padding: 10px 14px; font-weight: 800; font-family: inherit; cursor: pointer; }
   #btn-update-refresh:disabled { opacity: .6; cursor: wait; }
-  /* Connection mode selector (Online / Bluetooth Local) */
-  .mode-row { display: flex; gap: 8px; margin: 4px 0 6px; }
-  .mode-btn { flex: 1; padding: 12px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #dbe4ff; font-weight: 800; font-family: inherit; cursor: pointer; font-size: 14px; }
-  .mode-btn.sel { background: linear-gradient(135deg, #00e5ff, #2979ff); color: #02101f; border-color: transparent; }
-  #mode-hint { margin: 2px 2px 8px; }
-  .bt-results { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
-  .bt-room { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(0,229,255,.45); background: rgba(0,229,255,.10); color: #eafcff; font-size: 15px; font-family: inherit; cursor: pointer; text-align: left; }
-  .bt-room small { color: #7dd8ff; font-weight: 700; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #screen-game .canvas-holder { width: calc((100dvh - 92px) * 0.625); }
+    .status-line { display: none; }
+  }
+  :focus-visible { outline: 2px solid #c1272d; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -156,26 +107,26 @@
   <!-- LOBBY -->
   <section id="screen-lobby">
     <h1 class="logo">BAYOWA</h1>
-    <p class="sub">🏒 Neon Air Hockey · Private PIN rooms · First to 7 wins</p>
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <span class="badge"><span class="dot" id="net-dot"></span><span id="net-label">Checking connection…</span></span>
-        <button class="icon-btn" id="mute-btn" title="Sound on/off">🔊</button>
+        <span class="badge"><span class="dot" id="net-dot"></span><span id="net-label">Connecting…</span></span>
+        <button class="icon-btn" id="mute-btn" title="Sound on/off">Sound</button>
       </div>
 
+      <input id="name-input" class="name-input" maxlength="16" placeholder="Your name" autocomplete="nickname" aria-label="Your name" />
       <div class="mode-row" id="mode-row" role="tablist" aria-label="Connection type">
-        <button type="button" class="mode-btn sel" data-mode="online">🌐 Online</button>
-        <button type="button" class="mode-btn" data-mode="local">📶 Bluetooth Local</button>
+        <button type="button" class="mode-btn sel" data-mode="online">Online</button>
+        <button type="button" class="mode-btn" data-mode="local">Bluetooth Local</button>
       </div>
-      <p class="hint" id="mode-hint">🌐 Online: create/join with a 6-digit code from anywhere in the world.</p>
+      <p class="hint" id="mode-hint">Online: create/join with a 6-digit code from anywhere in the world.</p>
 
-      <button class="btn btn-primary" id="btn-create">➕ Create Room</button>
-      <button class="btn btn-pink" id="btn-join-toggle">🔑 Join Room</button>
+      <button class="btn btn-primary" id="btn-create">Create Room</button>
+      <button class="btn btn-pink" id="btn-join-toggle">Join Room</button>
 
       <div id="join-box" class="hidden">
         <div id="bt-scan-box" class="hidden">
-          <button class="btn btn-ghost" id="btn-bt-scan" type="button">🔍 Scan for nearby BAYOWA rooms</button>
+          <button class="btn btn-ghost" id="btn-bt-scan" type="button">Scan for nearby BAYOWA rooms</button>
           <div class="bt-results" id="bt-results"></div>
           <div class="err" id="bt-err"></div>
         </div>
@@ -190,33 +141,20 @@
         <button data-diff="normal" class="sel">Normal</button>
         <button data-diff="hard">Hard</button>
       </div>
-      <button class="btn btn-ghost" id="btn-solo">🤖 Play vs Computer</button>
-      <button class="btn btn-primary hidden" id="btn-install">📲 Install BAYOWA app</button>
-      <p class="hint install-hint hidden" id="install-hint">To install: open your browser menu (or Share) → <b>Add to Home Screen</b>, then tap the BAYOWA icon.</p>
+      <button class="btn btn-ghost" id="btn-solo">Play vs Computer</button>
+      <button class="btn btn-primary hidden" id="btn-install">Install BAYOWA app</button>
+      <p class="hint install-hint hidden" id="install-hint">Menu → Add to Home Screen.</p>
 
-      <details class="howto">
-        <summary>How to play</summary>
-        <ul>
-          <li><b>Create Room</b> → share the 6-digit code. Your friend taps <b>Join Room</b> and enters it.</li>
-          <li><b>Bluetooth Local</b> (same room): host picks <b>Bluetooth Local → Create</b>; guest picks <b>Bluetooth Local → Join → Scan</b> and taps the room (or enters the code). Same Wi-Fi = direct, very low ping.</li>
-          <li>Drag your mallet with mouse or finger. You can't cross the center line.</li>
-          <li>Your goal is always at the bottom of your screen. First to <b>7</b> wins.</li>
-          <li>Swing fast to shoot hard — mallet speed transfers to the puck.</li>
-          <li>Both goals always stay on screen: cyan at the bottom is <b>yours</b>, pink at the top is your opponent's. The puck can never get stuck — it always keeps moving.</li>
-          <li>Tap <b>Install BAYOWA app</b> to add BAYOWA to your home screen like a normal app.</li>
-        </ul>
-      </details>
     </div>
   </section>
 
   <!-- WAITING -->
   <section id="screen-waiting" class="hidden">
     <div class="card" style="text-align:center;">
-      <div class="hint" style="font-weight:800;letter-spacing:1px;">YOUR ROOM CODE</div>
       <div class="big-pin" id="wait-pin">------</div>
       <div class="row">
-        <button class="btn btn-primary" id="btn-copy">📋 Copy Code</button>
-        <button class="btn btn-ghost" id="btn-share">↗ Share</button>
+        <button class="btn btn-primary" id="btn-copy">Copy Code</button>
+        <button class="btn btn-ghost" id="btn-share">Share</button>
       </div>
       <div class="spinner"></div>
       <p class="hint" id="wait-msg">Waiting for opponent…<br>Send them the code and this link.</p>
@@ -228,47 +166,46 @@
   <section id="screen-game" class="hidden">
     <div class="topbar">
       <span class="pin-badge" id="game-pin-badge">ROOM ••••••</span>
-      <span class="pin-badge" id="ping-badge" title="Ping (round-trip to your opponent)">PING —</span>
+      <span class="pin-badge" id="ping-badge" title="Connection speed">— ms</span>
       <span>
-        <button class="icon-btn" id="mute-btn-2" title="Sound on/off">🔊</button>
+        <button class="icon-btn" id="mute-btn-2" title="Sound on/off">Sound</button>
         <button class="icon-btn" id="btn-leave-top">Leave</button>
       </span>
     </div>
-    <div class="scorebar">
-      <div class="score-box you"><div class="who">YOU · CYAN</div><div class="num" id="score-you">0</div></div>
-      <div class="vs">FIRST<br>TO 7</div>
-      <div class="score-box opp"><div class="who" id="opp-label">OPPONENT · PINK</div><div class="num" id="score-opp">0</div></div>
+    <div class="scoreline">
+      <span class="pname you" id="name-you">You</span>
+      <span class="pname opp" id="name-opp">Opponent</span>
     </div>
     <div class="canvas-holder">
       <canvas id="game" width="400" height="640"></canvas>
       <div class="goal-flash" id="goal-flash"></div>
 
-      <div class="overlay hidden" id="ov-countdown"><div class="count-num" id="count-num">3</div><p id="count-sub">Get ready…</p></div>
+      <div class="overlay hidden" id="ov-countdown"><div class="count-num" id="count-num">3</div></div>
 
       <div class="overlay hidden" id="ov-disconnect">
-        <h2>😕 Opponent left</h2>
-        <p>Connection to your opponent was lost. If it was a network hiccup, play resumes automatically when they reconnect — keep this screen open.</p>
+        <h2> Opponent left</h2>
+        <p>Connection lost. Reconnecting…</p>
         <button class="btn btn-primary" id="btn-disc-new">Create New Room</button>
         <button class="btn btn-ghost" id="btn-disc-lobby">Back to Lobby</button>
       </div>
 
       <div class="overlay hidden" id="ov-gameover">
-        <h2 id="go-title">You Win! 🏆</h2>
+        <h2 id="go-title">You win</h2>
         <p id="go-score">7 — 3</p>
         <p id="go-rematch-msg" class="hidden">Opponent wants a rematch…</p>
-        <button class="btn btn-primary" id="btn-rematch">🔁 Rematch</button>
-        <button class="btn btn-pink hidden" id="btn-rematch-accept">✅ Accept Rematch</button>
+        <button class="btn btn-primary" id="btn-rematch">Rematch</button>
+        <button class="btn btn-pink hidden" id="btn-rematch-accept">Accept Rematch</button>
         <button class="btn btn-ghost" id="btn-go-leave">Leave Room</button>
       </div>
 
       <div class="overlay hidden" id="ov-rematch">
-        <h2>🔁 Rematch?</h2>
-        <p>Your opponent wants to play again.</p>
-        <button class="btn btn-primary" id="btn-rematch-yes">Yes, let's go!</button>
-        <button class="btn btn-ghost" id="btn-rematch-no">No thanks</button>
+        <h2>Rematch?</h2>
+        <p>Play again?</p>
+        <button class="btn btn-primary" id="btn-rematch-yes">Yes</button>
+        <button class="btn btn-ghost" id="btn-rematch-no">No</button>
       </div>
     </div>
-    <div class="status-line" id="status-line">Drag your mallet to play</div>
+    <div class="status-line" id="status-line">Drag to move</div>
   </section>
 
 </div>
@@ -277,12 +214,12 @@
 <div id="update-banner" class="hidden" role="alert" aria-live="polite">
   <div class="update-card">
     <div class="update-text">
-      <strong>✨ New version of BAYOWA is available</strong>
-      <span>Refresh to load the latest version &amp; fixes. Note: refreshing restarts the app, so a match in progress will end.</span>
+      <strong>New version available</strong>
+      <span>Refresh to update. This restarts the app.</span>
     </div>
     <div class="update-actions">
       <button id="btn-update-later" type="button">Later</button>
-      <button id="btn-update-refresh" type="button">↻ Refresh</button>
+      <button id="btn-update-refresh" type="button">Refresh</button>
     </div>
   </div>
 </div>
@@ -302,11 +239,12 @@ const SB_KEY = new URLSearchParams(location.search).get('sb_key') || localStorag
 
 /* Table (logical units, host view: P1 bottom / P2 top) */
 const W = 400, H = 640;
+const FX = 14, FY = 14; // frame rail width: play surface sits inside it
 const PUCK_R = 15, MALLET_R = 32, GOAL_W = 170, WIN_SCORE = 7;
 const WALL_REST = 0.86, MALLET_REST = 0.92;
 const MAX_PUCK_SPEED = 1400;
 const MIN_PUCK_SPEED = 175;     // while in play the puck never crawls to a stop (no dead/corner-stuck puck)
-const GOAL_DEPTH = 16, POST_R = 7;
+const POST_R = 6;
 
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
@@ -336,7 +274,7 @@ const sfx = {
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .28, 'sawtooth', .09, i * .15)),
   join: () => tone(660, .12, 'sine', .12, 0, 990),
 };
-function setMuted(m) { muted = m; localStorage.setItem('ah_muted', m ? '1' : '0'); $('mute-btn').textContent = m ? '🔇' : '🔊'; $('mute-btn-2').textContent = m ? '🔇' : '🔊'; }
+function setMuted(m) { muted = m; localStorage.setItem('ah_muted', m ? '1' : '0'); $('mute-btn').textContent = m ? 'Muted' : 'Sound'; $('mute-btn-2').textContent = m ? 'Muted' : 'Sound'; }
 $('mute-btn').onclick = () => setMuted(!muted);
 $('mute-btn-2').onclick = () => setMuted(!muted);
 setMuted(muted);
@@ -346,6 +284,7 @@ const S = {
   mode: 'lobby',           // lobby | waiting | solo | host | guest
   role: 1,                 // my player number (1 = bottom/cyan in host coords)
   pin: null,
+  playerName: '', opponentName: '',
   phase: 'idle',           // idle | countdown | playing | goal | gameover
   puck: { x: W/2, y: H/2, vx: 0, vy: 0 },
   m: [null, { x: W/2, y: H - 90, vx: 0, vy: 0 }, { x: W/2, y: 90, vx: 0, vy: 0 }], // 1-indexed
@@ -383,9 +322,9 @@ function servePuck() {
 
 /* ---------------- Physics (host / solo authoritative) ---------------- */
 function clampMallet(m, player) {
-  m.x = Math.max(MALLET_R, Math.min(W - MALLET_R, m.x));
-  if (player === 1) m.y = Math.max(H/2 + MALLET_R, Math.min(H - MALLET_R, m.y));
-  else m.y = Math.max(MALLET_R, Math.min(H/2 - MALLET_R, m.y));
+  m.x = Math.max(FX + MALLET_R, Math.min(W - FX - MALLET_R, m.x));
+  if (player === 1) m.y = Math.max(H/2 + MALLET_R, Math.min(H - FY - MALLET_R, m.y));
+  else m.y = Math.max(FY + MALLET_R, Math.min(H/2 - MALLET_R, m.y));
 }
 function collideMallet(m) {
   const p = S.puck;
@@ -445,30 +384,30 @@ function collidePost(px, py) {
   }
 }
 function clampPuck(p) {
-  p.x = Math.max(PUCK_R, Math.min(W - PUCK_R, p.x));
+  p.x = Math.max(FX + PUCK_R, Math.min(W - FX - PUCK_R, p.x));
   const inGoalX = p.x > W/2 - GOAL_W/2 && p.x < W/2 + GOAL_W/2;
-  if (!inGoalX) p.y = Math.max(PUCK_R, Math.min(H - PUCK_R, p.y));
-  else p.y = Math.max(-PUCK_R, Math.min(H + PUCK_R, p.y));
+  if (!inGoalX) p.y = Math.max(FY + PUCK_R, Math.min(H - FY - PUCK_R, p.y));
+  else p.y = Math.max(FY - PUCK_R, Math.min(H - FY + PUCK_R, p.y));
 }
 function stepPhysicsOnce(dt) {
   const p = S.puck;
   const f = Math.pow(0.72, dt); p.vx *= f; p.vy *= f;   // gentle friction, floored by ensureMinSpeed
   ensureMinSpeed(p);
   p.x += p.vx * dt; p.y += p.vy * dt;
-  if (p.x < PUCK_R) { p.x = PUCK_R; p.vx = Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
-  if (p.x > W - PUCK_R) { p.x = W - PUCK_R; p.vx = -Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  if (p.x < FX + PUCK_R) { p.x = FX + PUCK_R; p.vx = Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  if (p.x > W - FX - PUCK_R) { p.x = W - FX - PUCK_R; p.vx = -Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
   const gx0 = W/2 - GOAL_W/2, gx1 = W/2 + GOAL_W/2;
   const inGoalX = p.x > gx0 && p.x < gx1;
-  if (p.y < PUCK_R) {
-    if (inGoalX && p.y < -PUCK_R * 0.4) { onGoal(1); return; }
-    if (!inGoalX) { p.y = PUCK_R; p.vy = Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  if (p.y < FY + PUCK_R) {
+    if (inGoalX && p.y < FY - PUCK_R * 0.4) { onGoal(1); return; }
+    if (!inGoalX) { p.y = FY + PUCK_R; p.vy = Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
   }
-  if (p.y > H - PUCK_R) {
-    if (inGoalX && p.y > H + PUCK_R * 0.4) { onGoal(2); return; }
-    if (!inGoalX) { p.y = H - PUCK_R; p.vy = -Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  if (p.y > H - FY - PUCK_R) {
+    if (inGoalX && p.y > H - FY + PUCK_R * 0.4) { onGoal(2); return; }
+    if (!inGoalX) { p.y = H - FY - PUCK_R; p.vy = -Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
   }
-  collidePost(gx0, GOAL_DEPTH/2); collidePost(gx1, GOAL_DEPTH/2);
-  collidePost(gx0, H - GOAL_DEPTH/2); collidePost(gx1, H - GOAL_DEPTH/2);
+  collidePost(gx0, FY); collidePost(gx1, FY);
+  collidePost(gx0, H - FY); collidePost(gx1, H - FY);
   collideMallet(S.m[1]); collideMallet(S.m[2]);
   clampPuck(p);
 }
@@ -486,8 +425,8 @@ function rescuePuck(p) {
              { x: p.x + ux*150 - uy*90, y: p.y + uy*150 + ux*90 });
   let spot = null;
   for (const c of cands) {
-    c.x = Math.max(PUCK_R + 6, Math.min(W - PUCK_R - 6, c.x));
-    c.y = Math.max(PUCK_R + 6, Math.min(H - PUCK_R - 6, c.y));
+    c.x = Math.max(FX + PUCK_R + 6, Math.min(W - FX - PUCK_R - 6, c.x));
+    c.y = Math.max(FY + PUCK_R + 6, Math.min(H - FY - PUCK_R - 6, c.y));
     if ([S.m[1], S.m[2]].every(m => !m || Math.hypot(c.x - m.x, c.y - m.y) >= PUCK_R + MALLET_R + 8)) { spot = c; break; }
   }
   if (!spot) spot = { x: W/2, y: H/2 };
@@ -520,8 +459,8 @@ function onGoal(scorer) {
   S.shake = 12;
   const mine = scorer === S.role;
   sfx.goal(mine);
-  flashGoal(scorer === 1 ? '#00e5ff' : '#ff2d95');
-  for (let i = 0; i < 26; i++) spawnSparks(W/2 + (Math.random()-.5)*GOAL_W, scorer === 1 ? 10 : H - 10, 1);
+  flashGoal(scorer === S.role ? '#232fd0' : '#c1272d');
+  for (let i = 0; i < 26; i++) spawnSparks(W/2 + (Math.random()-.5)*GOAL_W, scorer === 1 ? FY : H - FY, 1);
   updateScoreboard();
   if (S.score[scorer] >= WIN_SCORE) { S.phase = 'gameover'; showGameOver(scorer === S.role); }
   if (S.mode === 'host') sendSys({ type: 'goal', scorer, s1: S.score[1], s2: S.score[2] });
@@ -532,7 +471,7 @@ function aiStep(dt) {
   const ai = S.m[2], p = S.puck, d = DIFF[S.difficulty];
   let tx = W/2, ty = 90;
   const coming = p.vy < -40 || (Math.abs(p.vy) < 60 && p.y < H/2);
-  if (coming) { tx = p.x + p.vx * 0.18; ty = Math.max(MALLET_R + 6, Math.min(H/2 - MALLET_R, p.y - 34)); }
+  if (coming) { tx = p.x + p.vx * 0.18; ty = Math.max(FY + MALLET_R + 6, Math.min(H/2 - MALLET_R, p.y - 34)); }
   else if (Math.abs(p.vx) + Math.abs(p.vy) > 30 && p.y < H/2) { tx = p.x; ty = Math.min(H/2 - MALLET_R, p.y - 40); }
   tx += (Math.random() - 0.5) * d.err * 2;
   const dx = tx - ai.x, dy = ty - ai.y, dist = Math.hypot(dx, dy);
@@ -549,70 +488,94 @@ function toScreen(x, y) { return S.role === 2 ? { x: W - x, y: H - y } : { x, y 
 function spawnSparks(x, y, power) {
   for (let i = 0; i < Math.floor(4 + power * 10); i++) {
     const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 260 * power;
-    S.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.3, t: 0, c: power > .5 ? '#fff' : '#00e5ff' });
+    S.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.3, t: 0, c: power > .5 ? '#3a3a3a' : '#c1272d' });
   }
 }
 function flashGoal(color) {
   const f = $('goal-flash'); f.style.background = `radial-gradient(circle, ${color}55, transparent 70%)`;
   f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
 }
+let dotPattern = null;
+function getDotPattern() {
+  if (dotPattern) return dotPattern;
+  const c = document.createElement('canvas'); c.width = c.height = 18;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(70,70,70,.20)';
+  g.beginPath(); g.arc(4, 4, 1.1, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(13, 13, 1.1, 0, Math.PI * 2); g.fill();
+  dotPattern = ctx.createPattern(c, 'repeat');
+  return dotPattern;
+}
+function rrPath(x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+}
+function drawScoreLED(x, y, val) {
+  rrPath(x, y, 52, 32, 5);
+  ctx.fillStyle = '#111214'; ctx.fill();
+  ctx.strokeStyle = '#2c2e30'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.save();
+  ctx.shadowColor = '#ff3b30'; ctx.shadowBlur = 7;
+  ctx.fillStyle = '#ff453a'; ctx.font = '700 23px Orbitron, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(val).padStart(2, '0'), x + 26, y + 17);
+  ctx.restore();
+}
 function drawTable() {
   ctx.clearRect(0, 0, W, H);
-  // surface
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#101433'); g.addColorStop(0.5, '#0a0d24'); g.addColorStop(1, '#101433');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // halves tint (screen-oriented: bottom = you/cyan, top = opp/pink)
-  ctx.fillStyle = 'rgba(0,229,255,0.05)'; ctx.fillRect(0, H/2, W, H/2);
-  ctx.fillStyle = 'rgba(255,45,149,0.05)'; ctx.fillRect(0, 0, W, H/2);
-  // center line + circle
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
-  ctx.beginPath(); ctx.arc(W/2, H/2, 62, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
-  [[W/2, H/2], [90, H/4], [W-90, H/4], [90, 3*H/4], [W-90, 3*H/4]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); });
-  // border glow (goals drawn afterwards so both mouths sit visibly on top of it)
-  ctx.strokeStyle = 'rgba(124,140,255,0.5)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, W - 4, H - 4);
-  // goals (screen: bottom cyan = yours, top pink = opp) — always fully on-screen
-  drawGoal(0, '#ff2d95', 'OPPONENT GOAL');
-  drawGoal(H, '#00e5ff', 'YOUR GOAL');
+  // Metal rail frame (screenshot style)
+  const fg = ctx.createLinearGradient(0, 0, 0, H);
+  fg.addColorStop(0, '#a9abae'); fg.addColorStop(0.5, '#85888b'); fg.addColorStop(1, '#6f7276');
+  rrPath(0, 0, W, H, 18); ctx.fillStyle = fg; ctx.fill();
+  rrPath(FX - 3, FY - 3, W - 2 * (FX - 3), H - 2 * (FY - 3), 13);
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+  // White dotted surface
+  rrPath(FX, FY, W - 2 * FX, H - 2 * FY, 10);
+  ctx.fillStyle = '#f5f4ef'; ctx.fill();
+  ctx.fillStyle = getDotPattern(); ctx.fill();
+  // Red markings: centre line, centre circle, goal creases
+  const cx = W/2;
+  ctx.strokeStyle = '#c1272d'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(FX + 2, H/2); ctx.lineTo(W - FX - 2, H/2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, H/2, 58, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, FY, 76, 0, Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, H - FY, 76, Math.PI, Math.PI * 2); ctx.stroke();
+  // LED score displays (opponent top-left, you bottom-right — as on the reference table)
+  drawScoreLED(FX + 6, FY + 6, S.score[S.role === 1 ? 2 : 1]);
+  drawScoreLED(W - FX - 58, H - FY - 38, S.score[S.role]);
+  // Goal slots in the rail + posts (no labels)
+  drawGoal(0); drawGoal(H);
 }
-function drawGoal(y, color, label) {
+function drawGoal(y) {
   const top = y === 0;
-  const slotY = top ? 0 : H - GOAL_DEPTH;
-  const postY = top ? GOAL_DEPTH/2 : H - GOAL_DEPTH/2;
+  const slotY = top ? 0 : H - FY;
+  const postY = top ? FY : H - FY;
   const cx = W/2, gx0 = cx - GOAL_W/2, gx1 = cx + GOAL_W/2;
-  ctx.save();
-  // recessed dark slot with a bright lip right on the goal line
-  ctx.fillStyle = '#02040e'; ctx.fillRect(gx0, slotY, GOAL_W, GOAL_DEPTH);
-  ctx.shadowColor = color; ctx.shadowBlur = 16; ctx.fillStyle = color;
-  ctx.fillRect(gx0, top ? 0 : H - 6, GOAL_W, 6);
-  ctx.shadowBlur = 0;
-  // crease arc in front of the goal
-  ctx.globalAlpha = 0.35; ctx.strokeStyle = color; ctx.lineWidth = 2;
-  ctx.beginPath();
-  if (top) ctx.arc(cx, GOAL_DEPTH, 56, 0, Math.PI);
-  else ctx.arc(cx, H - GOAL_DEPTH, 56, Math.PI, Math.PI * 2);
-  ctx.stroke(); ctx.globalAlpha = 1;
-  // label inside the slot
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.font = '700 9px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(label, cx, top ? postY + 3.5 : postY - 3.5);
-  // solid white goal posts at both ends of the mouth (match the physics posts)
+  ctx.fillStyle = '#17181a'; ctx.fillRect(gx0, slotY, GOAL_W, FY);
   [gx0, gx1].forEach(px => {
-    ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 12;
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, postY, POST_R, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0; ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke(); ctx.restore();
+    ctx.fillStyle = '#ececec';
+    ctx.beginPath(); ctx.arc(px, postY, POST_R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#8a8d90'; ctx.lineWidth = 2; ctx.stroke();
   });
-  ctx.restore();
 }
 function drawMallet(m, color, isMe) {
   const s = toScreen(m.x, m.y);
   const r = isMe ? 30 : 34; // opponent mallet drawn bigger; shared physics hitbox is MALLET_R for both
-  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = isMe ? 24 : 16;
-  ctx.fillStyle = '#0b0e26'; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = 5; ctx.strokeStyle = color; ctx.stroke();
-  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill();
+  const stops = isMe ? ['#7d8cff', '#232fd0', '#16209e'] : ['#ff7a70', '#d21f26', '#8f1218'];
+  const knobStops = isMe ? ['#394be0', '#101a7d'] : ['#e53238', '#7d0d12'];
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  const g = ctx.createRadialGradient(s.x - r * .35, s.y - r * .35, r * .1, s.x, s.y, r);
+  g.addColorStop(0, stops[0]); g.addColorStop(0.55, stops[1]); g.addColorStop(1, stops[2]);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 2; ctx.stroke();
+  const kg = ctx.createRadialGradient(s.x - r * .18, s.y - r * .18, 2, s.x, s.y, r * .48);
+  kg.addColorStop(0, knobStops[0]); kg.addColorStop(1, knobStops[1]);
+  ctx.fillStyle = kg; ctx.beginPath(); ctx.arc(s.x, s.y, r * .48, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.beginPath(); ctx.arc(s.x - r * .35, s.y - r * .38, r * .14, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 function render(dt) {
@@ -623,7 +586,7 @@ function render(dt) {
   S.trail.push({ x: S.puck.x, y: S.puck.y }); if (S.trail.length > 14) S.trail.shift();
   S.trail.forEach((t, i) => {
     const s = toScreen(t.x, t.y);
-    ctx.fillStyle = `rgba(255,255,255,${(i / S.trail.length) * 0.22})`;
+    ctx.fillStyle = `rgba(20,20,20,${(i / S.trail.length) * 0.16})`;
     ctx.beginPath(); ctx.arc(s.x, s.y, PUCK_R * (0.4 + 0.6 * i / S.trail.length), 0, Math.PI * 2); ctx.fill();
   });
   // sparks
@@ -634,19 +597,26 @@ function render(dt) {
     ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
     sp.x += sp.vx * dt; sp.y += sp.vy * dt;
   });
-  drawMallet(S.m[2], '#ff2d95', S.role === 2);
-  drawMallet(S.m[1], '#00e5ff', S.role === 1);
-  // puck
+  drawMallet(S.m[S.role === 1 ? 2 : 1], '#c1272d', false);
+  drawMallet(S.m[S.role], '#232fd0', true);
+  // puck: glossy black, as on the reference table
   const ps = toScreen(S.puck.x, S.puck.y);
-  ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 20;
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ps.x, ps.y, PUCK_R, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#c7d2ff'; ctx.beginPath(); ctx.arc(ps.x - 4, ps.y - 4, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  const pg = ctx.createRadialGradient(ps.x - 5, ps.y - 6, 2, ps.x, ps.y, PUCK_R);
+  pg.addColorStop(0, '#6a6d70'); pg.addColorStop(0.55, '#24262a'); pg.addColorStop(1, '#0c0d0f');
+  ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(ps.x, ps.y, PUCK_R, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.8)';
+  ctx.beginPath(); ctx.arc(ps.x - 5, ps.y - 6, 3.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   ctx.restore();
 }
 function updateScoreboard() {
-  $('score-you').textContent = S.score[S.role];
-  $('score-opp').textContent = S.score[S.role === 1 ? 2 : 1];
+  const y = $('name-you'), o = $('name-opp');
+  if (y) y.textContent = S.playerName || 'You';
+  if (o) o.textContent = S.mode === 'solo' ? 'Computer' : (S.opponentName || 'Opponent');
 }
 
 /* ---------------- Main loop ---------------- */
@@ -748,9 +718,9 @@ let disconnectTimer = null;
 
 function netStatus(ok, label) { $('net-dot').className = 'dot ' + (ok ? 'on' : 'off'); $('net-label').textContent = label; }
 function initSupabase() {
-  if (!window.supabase) { netStatus(false, 'Realtime library failed to load — Solo mode still works'); return false; }
-  try { sb = window.supabase.createClient(SB_URL, SB_KEY); netStatus(true, 'Online — PIN rooms ready'); return true; }
-  catch (e) { netStatus(false, 'Could not connect — Solo mode still works'); return false; }
+  if (!window.supabase) { netStatus(false, 'Offline'); return false; }
+  try { sb = window.supabase.createClient(SB_URL, SB_KEY); netStatus(true, 'Online'); return true; }
+  catch (e) { netStatus(false, 'Offline'); return false; }
 }
 function genPin() { return String(Math.floor(100000 + Math.random() * 900000)); }
 function sendBroadcast(event, payload) {
@@ -793,7 +763,7 @@ function clearDisconnectCheck() { if (disconnectTimer) { clearTimeout(disconnect
 function hideDisconnectIfVisible() {
   if (!$('ov-disconnect').classList.contains('hidden')) {
     $('ov-disconnect').classList.add('hidden');
-    $('status-line').textContent = 'Reconnected — play on!';
+    $('status-line').textContent = 'Reconnected';
   }
 }
 function presenceMembers() {
@@ -801,19 +771,20 @@ function presenceMembers() {
   // Supabase presenceState() is { key: [metadata, ...] } — flatten the per-key arrays.
   return Object.values(channel.presenceState()).flat().filter(Boolean);
 }
-function handleGuestJoined(guestId) {
+function handleGuestJoined(guestId, guestName) {
   if (S.mode !== 'host' || S.phase !== 'idle') return;
   if (S.guestPresent && guestId && S.guestId && guestId !== S.guestId) return; // different second guest
   const firstJoin = !S.guestPresent;
   if (firstJoin) S.rtcRetries = 0;
   S.guestPresent = true;
   if (guestId) S.guestId = guestId;
+  if (guestName) setOpponentName(guestName);
   S.lastGuestMalletAt = performance.now();
   if (!firstJoin) return; // duplicate signal (presence + sys) for the same guest
   sfx.join();
   enterGame(); // CRITICAL: take the host off the waiting screen AND start the RAF loop (physics/countdown/state broadcasts)
   hostStartWebRTC(); // direct peer-to-peer link; Supabase relay carries traffic until it opens (and forever if NAT blocks it)
-  $('status-line').textContent = 'Opponent joined — get ready!';
+  $('status-line').textContent = 'Opponent joined';
   setTimeout(() => { if (S.mode === 'host' && S.phase === 'idle') { startCountdown(false); broadcastState(); } }, 700);
 }
 function armJoinTimer(ms) {
@@ -821,7 +792,7 @@ function armJoinTimer(ms) {
   joinTimer = setTimeout(() => {
     if (S.mode === 'guest' && S.phase === 'idle') {
       $('status-line').textContent = 'No host found for that code.';
-      $('join-err').textContent = 'Couldn’t find a room with that code. Check the code and try again.';
+      $('join-err').textContent = 'Room not found. Check the code.';
       cleanupToLobby();
       $('join-box').classList.remove('hidden');
     }
@@ -885,7 +856,7 @@ const ICE_SERVERS = [
 ];
 function attachDc(dc) {
   if (!dc) return;
-  dc.onopen = () => { try { $('status-line').textContent = 'Direct link connected ✓'; } catch (e) {} };
+  dc.onopen = () => { try { $('status-line').textContent = 'Direct link connected'; } catch (e) {} };
   dc.onmessage = ev => { try { const msg = JSON.parse(ev.data); routeBroadcast(msg.event, msg.payload); } catch (e) {} };
   dc.onclose = () => { /* Supabase fallback continues automatically */ };
 }
@@ -991,10 +962,16 @@ function openChannel(pin, onReady) {
     .on('broadcast', { event: 'state' }, ({ payload }) => routeBroadcast('state', payload))
     .on('broadcast', { event: 'sys' }, ({ payload }) => routeBroadcast('sys', payload))
 .on('presence', { event: 'sync' }, () => {
-      if (S.mode === 'guest') { if (presenceMembers().length > 1) clearDisconnectCheck(); return; }
+      if (S.mode === 'guest') {
+        const ms = presenceMembers();
+        if (ms.length > 1) clearDisconnectCheck();
+        const hostMember = ms.find(m => m.role === 1);
+        if (hostMember && hostMember.name) setOpponentName(hostMember.name);
+        return;
+      }
       if (S.mode !== 'host') return;
       const guest = presenceMembers().find(m => m.role === 2);
-      if (guest) handleGuestJoined(guest.playerId);
+      if (guest) handleGuestJoined(guest.playerId, guest.name);
     })
     .on('presence', { event: 'leave' }, ({ key }) => {
       if (key === playerId) return;
@@ -1003,10 +980,10 @@ function openChannel(pin, onReady) {
     })
     .subscribe(async status => {
       if (status === 'SUBSCRIBED') {
-        await channel.track({ role: S.role, playerId, at: Date.now() });
+        await channel.track({ role: S.role, playerId, name: S.playerName || undefined, at: Date.now() });
         onReady && onReady();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        netStatus(false, 'Realtime connection issue — try again');
+        netStatus(false, 'Connection issue');
       }
     });
 }
@@ -1030,7 +1007,7 @@ function onSys(p) {
     const el = $('ping-badge');
     if (el) {
       const via = (dcFast && dcFast.readyState === 'open') ? (' · ' + (S.transportKind || 'DIRECT')) : ' · RELAY';
-      el.textContent = 'PING ' + ms + 'ms' + via;
+      el.textContent = ms + 'ms' + via;
       el.title = 'Ping ' + ms + 'ms via ' + via.trim() + (via.includes('LAN') ? ' (direct on your shared Wi-Fi)' : via.includes('RELAY') ? ' (server relay — direct link not established)' : '');
       el.style.color = ms < 120 ? '#2ee6a8' : (ms < 250 ? '#ffd166' : '#ff8fa3');
     }
@@ -1040,14 +1017,14 @@ function onSys(p) {
     const sameGuest = p.playerId && S.guestId && p.playerId === S.guestId;
     if ((S.guestPresent && !sameGuest) || S.phase !== 'idle') { sendSys({ type: 'reject', reason: S.phase !== 'idle' ? 'started' : 'full' }); return; }
     handleGuestJoined(p.playerId); // host: enter game screen, start loop, countdown, broadcast state
-    sendSys({ type: 'welcome' });
+    sendSys({ type: 'welcome', name: S.playerName });
   }
   if (p.type === 'reject' && S.mode === 'guest') {
-    $('join-err').textContent = p.reason === 'full' ? 'That room is already full (2 players).' : 'That game has already started.';
+    $('join-err').textContent = p.reason === 'full' ? 'Room full.' : 'Game already started.';
     cleanupToLobby();
   }
   if (p.type === 'welcome' && S.mode === 'guest') {
-    $('status-line').textContent = 'Connected! Host is starting the game…';
+    $('status-line').textContent = 'Connected'; if (p.name) setOpponentName(p.name);
     armJoinTimer(10000);
     if (connectionMode === 'local') setTimeout(() => {
       if (S.mode === 'guest' && !(dcFast && dcFast.readyState === 'open')) sendSys({ type: 'rtc-restart' });
@@ -1055,7 +1032,7 @@ function onSys(p) {
   }
   if (p.type === 'goal' && S.mode === 'guest') {
     S.score[1] = p.s1; S.score[2] = p.s2; updateScoreboard();
-    flashGoal(p.scorer === 1 ? '#00e5ff' : '#ff2d95'); sfx.goal(p.scorer === S.role);
+    flashGoal(p.scorer === S.role ? '#232fd0' : '#c1272d'); sfx.goal(p.scorer === S.role);
     S.shake = 10;
   }
   if (p.type === 'leave') showDisconnect();
@@ -1079,7 +1056,8 @@ function show(id) { ['screen-lobby', 'screen-waiting', 'screen-game'].forEach(s 
 function enterGame() {
   show('screen-game');
   $('game-pin-badge').textContent = S.mode === 'solo' ? 'SOLO vs COMPUTER' : `ROOM • ${S.pin}`;
-  $('opp-label').textContent = S.mode === 'solo' ? 'COMPUTER · PINK' : 'OPPONENT · PINK';
+  $('name-you').textContent = S.playerName || 'You';
+  $('name-opp').textContent = S.mode === 'solo' ? 'Computer' : (S.opponentName || 'Opponent');
   $('ov-gameover').classList.add('hidden'); $('ov-disconnect').classList.add('hidden'); $('ov-rematch').classList.add('hidden');
   updateScoreboard();
   if (!S.raf) { S.lastTs = performance.now(); S.raf = requestAnimationFrame(loop); }
@@ -1101,7 +1079,7 @@ function showDisconnect() {
 function showGameOver(won) {
   S.phase = 'gameover';
   $('ov-gameover').classList.remove('hidden');
-  $('go-title').textContent = won ? 'You Win! 🏆' : 'You Lose 😢';
+  $('go-title').textContent = won ? 'You win' : ((S.opponentName || 'Opponent') + ' wins');
   $('go-score').textContent = `${S.score[S.role]} — ${S.score[S.role === 1 ? 2 : 1]}`;
   $('btn-rematch').classList.remove('hidden'); $('btn-rematch-accept').classList.add('hidden');
   $('go-rematch-msg').classList.add('hidden');
@@ -1150,28 +1128,28 @@ function stopBluetoothScan() {
   btScan = null;
   if (btScanTimer) { clearTimeout(btScanTimer); btScanTimer = null; }
   const b = $('btn-bt-scan');
-  if (b) { b.disabled = false; b.textContent = '🔍 Scan for nearby BAYOWA rooms'; }
+  if (b) { b.disabled = false; b.textContent = 'Scan for nearby BAYOWA rooms'; }
 }
 async function scanBluetoothRooms() {
   const err = $('bt-err'), results = $('bt-results'), btn = $('btn-bt-scan');
   err.textContent = ''; results.innerHTML = '';
   if (!navigator.bluetooth) {
-    err.textContent = 'Bluetooth isn’t available in this browser (iPhone/Safari & Firefox don’t support Web Bluetooth). Enter the 6-digit code manually — on the same Wi-Fi the game still connects directly.';
+    err.textContent = 'Bluetooth unavailable here. Enter the code manually.';
     return;
   }
   if (typeof navigator.bluetooth.requestLEScan !== 'function') {
-    err.textContent = 'Bluetooth scanning isn’t available in this browser here (needs Chrome/Edge on Android or Windows; it may also require a browser flag). Enter the code manually — same Wi-Fi direct still works.';
+    err.textContent = 'Bluetooth scanning unavailable here. Enter the code manually.';
     return;
   }
   let scan;
   try {
     scan = await navigator.bluetooth.requestLEScan({ filters: [{ namePrefix: 'BAYOWA' }], keepRepeatedDevices: true });
   } catch (e) {
-    err.textContent = 'Bluetooth scan was blocked or cancelled. Allow Bluetooth/location permissions, or enter the code manually.';
+    err.textContent = 'Bluetooth scan blocked. Enter the code manually.';
     return;
   }
   btScan = scan;
-  btn.disabled = true; btn.textContent = '🔍 Scanning nearby… tap a room below';
+  btn.disabled = true; btn.textContent = 'Scanning nearby… tap a room below';
   const found = new Set();
   scan.addEventListener('advertisementreceived', ev => {
     const pin = pinFromManufacturerData(ev.manufacturerData);
@@ -1179,7 +1157,7 @@ async function scanBluetoothRooms() {
     found.add(pin);
     const chip = document.createElement('button');
     chip.type = 'button'; chip.className = 'bt-room';
-    chip.innerHTML = '📶 BAYOWA room <b>' + pin + '</b><small>Tap to join</small>';
+    chip.innerHTML = 'BAYOWA room <b>' + pin + '</b><small>Tap to join</small>';
     chip.onclick = () => { $('pin-input').value = pin; stopBluetoothScan(); $('btn-join').click(); };
     results.appendChild(chip);
     err.textContent = '';
@@ -1187,7 +1165,7 @@ async function scanBluetoothRooms() {
   btScanTimer = setTimeout(() => {
     const n = found.size;
     stopBluetoothScan();
-    if (!n) err.textContent = 'No BAYOWA rooms found nearby yet. Check the host chose Bluetooth Local → Create, keep devices close, then scan again — or enter their code manually.';
+    if (!n) err.textContent = 'No rooms found nearby. Scan again or enter the code.';
   }, 15000);
 }
 $('btn-bt-scan').onclick = scanBluetoothRooms;
@@ -1195,35 +1173,53 @@ function setConnectionMode(mode) {
   connectionMode = mode;
   document.querySelectorAll('#mode-row .mode-btn').forEach(b => b.classList.toggle('sel', b.dataset.mode === mode));
   const local = mode === 'local';
-  $('btn-create').textContent = local ? '📶 Create Bluetooth Room' : '➕ Create Room';
-  $('btn-join-toggle').textContent = local ? '📶 Join Nearby Room' : '🔑 Join Room';
+  $('btn-create').textContent = local ? 'Create Bluetooth Room' : 'Create Room';
+  $('btn-join-toggle').textContent = local ? 'Join Nearby Room' : 'Join Room';
   $('btn-join').textContent = local ? 'Join Local Game' : 'Join Game';
   $('bt-scan-box').classList.toggle('hidden', !local);
   $('mode-hint').textContent = local
-    ? '📶 Same-room play: host advertises by Bluetooth, guest scans & taps the room (or enters the code). Once paired/found, BAYOWA automatically switches gameplay to a direct LAN link on your shared Wi-Fi — the badge will say LAN with a tiny ping.'
-    : '🌐 Online: create/join with a 6-digit code from anywhere in the world.';
+    ? 'Same room: scan to find the host, or enter the code. Same Wi-Fi or phone hotspot = direct LAN play.'
+    : 'Play anyone, anywhere, with a code.';
   if (local && !navigator.bluetooth) {
-    $('mode-hint').textContent += ' ⚠️ This browser has no Web Bluetooth, so scanning won’t work here — manual code on the same Wi-Fi still connects directly.';
+    $('mode-hint').textContent += ' Bluetooth scan unavailable here — enter the code manually.';
   }
 }
 document.querySelectorAll('#mode-row .mode-btn').forEach(b => b.onclick = () => setConnectionMode(b.dataset.mode));
 setConnectionMode('online');
 
+/* Player names (lobby field, remembered on this device) */
+function cleanName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 16); }
+function lobbyName() {
+  const n = cleanName($('name-input').value);
+  try { if (n) localStorage.setItem('bayowa_name', n); } catch (e) {}
+  return n;
+}
+function setOpponentName(n) {
+  const c = cleanName(n);
+  if (!c) return;
+  S.opponentName = c;
+  const el = $('name-opp');
+  if (el) el.textContent = c;
+}
+try { $('name-input').value = localStorage.getItem('bayowa_name') || ''; } catch (e) {}
+$('name-input').addEventListener('input', e => { try { localStorage.setItem('bayowa_name', e.target.value); } catch (err) {} });
+
 /* Create room */
 $('btn-create').onclick = () => {
   ac();
-  if (!sb) { $('join-err') && 0; alert('Realtime is not available right now. Try Solo mode, or check your connection and reload.'); return; }
+  if (!sb) { $('join-err') && 0; alert('Connection unavailable. Try again or play solo.'); return; }
   S.mode = 'host'; S.role = 1; S.pin = genPin(); S.phase = 'idle'; S.score = [0, 0, 0]; S.guestPresent = false; S.guestId = null;
+  S.playerName = lobbyName(); S.opponentName = '';
   resetPositions(1);
   $('wait-pin').textContent = S.pin;
-  $('wait-msg').innerHTML = 'Waiting for opponent…<br>Send them the code and this link.';
+  $('wait-msg').innerHTML = 'Waiting for opponent…';
   show('screen-waiting');
   if (connectionMode === 'local') {
     startBluetoothAdvertise(S.pin).then(okBt => {
       if (S.mode !== 'host') return;
       $('wait-msg').innerHTML = okBt
-        ? 'Waiting for opponent…<br>📶 <b>Bluetooth advertising ON</b> — nearby guest: Join Nearby Room → Scan → tap this room.<br>Or share the code/link.'
-        : 'Waiting for opponent…<br>📶 Bluetooth advertising isn’t available in this browser — share the code/link; on the same Wi-Fi the direct link still connects fast.';
+        ? 'Waiting for opponent…<br><b>Bluetooth on.</b> Guest: Join → Scan → tap this room.'
+        : 'Waiting for opponent…<br>Bluetooth unavailable here. Share the code.';
     });
   }
   openChannel(S.pin, () => {
@@ -1237,14 +1233,14 @@ $('btn-create').onclick = () => {
 };
 $('btn-cancel-wait').onclick = cleanupToLobby;
 $('btn-copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(S.pin); $('btn-copy').textContent = '✅ Copied!'; }
+  try { await navigator.clipboard.writeText(S.pin); $('btn-copy').textContent = 'Copied!'; }
   catch (e) { prompt('Copy your room code:', S.pin); }
-  setTimeout(() => $('btn-copy').textContent = '📋 Copy Code', 1800);
+  setTimeout(() => $('btn-copy').textContent = 'Copy Code', 1800);
 };
 $('btn-share').onclick = async () => {
-  const text = `Play BAYOWA (Neon Air Hockey) with me! Join my room with code ${S.pin}: ${location.href}`;
+  const text = `BAYOWA room ${S.pin}: ${location.href}`;
   if (navigator.share) { try { await navigator.share({ title: 'Neon Air Hockey', text }); } catch (e) {} }
-  else { try { await navigator.clipboard.writeText(text); $('btn-share').textContent = '✅ Copied invite!'; setTimeout(() => $('btn-share').textContent = '↗ Share', 1800); } catch (e) { prompt('Copy this invite:', text); } }
+  else { try { await navigator.clipboard.writeText(text); $('btn-share').textContent = 'Copied invite!'; setTimeout(() => $('btn-share').textContent = 'Share', 1800); } catch (e) { prompt('Copy this invite:', text); } }
 };
 
 /* Join room */
@@ -1256,14 +1252,15 @@ $('btn-join').onclick = () => {
   const pin = $('pin-input').value.trim();
   $('join-err').textContent = '';
   if (!/^\d{6}$/.test(pin)) { $('join-err').textContent = 'Enter the 6-digit code exactly.'; return; }
-  if (!sb) { $('join-err').textContent = 'Realtime is not available right now — try Solo mode.'; return; }
+  if (!sb) { $('join-err').textContent = 'Connection unavailable. Try solo mode.'; return; }
   S.mode = 'guest'; S.role = 2; S.pin = pin; S.phase = 'idle'; S.score = [0, 0, 0];
+  S.playerName = lobbyName(); S.opponentName = '';
   resetPositions(-1);
   $('btn-join').disabled = true; $('btn-join').textContent = 'Joining…';
   enterGame();
   $('status-line').textContent = 'Connecting to room ' + pin + '…';
   openChannel(pin, () => {
-    sendSys({ type: 'join', playerId });
+    sendSys({ type: 'join', playerId, name: S.playerName });
     armJoinTimer(10000);
   });
   // once first state arrives, re-enable button state for next time
@@ -1278,6 +1275,7 @@ document.querySelectorAll('#diff-row button').forEach(b => b.onclick = () => {
 $('btn-solo').onclick = () => {
   ac();
   S.mode = 'solo'; S.role = 1; S.pin = null; S.score = [0, 0, 0]; S.serveDir = 1;
+  S.playerName = lobbyName(); S.opponentName = 'Computer';
   resetPositions(1);
   enterGame();
   startCountdown(false);
@@ -1333,7 +1331,7 @@ $('btn-update-refresh').onclick = () => {
   if (refreshingForUpdate) return;
   refreshingForUpdate = true;
   const btn = $('btn-update-refresh');
-  btn.textContent = '↻ Refreshing…'; btn.disabled = true;
+  btn.textContent = 'Refreshing…'; btn.disabled = true;
   $('update-banner').classList.add('hidden');
   const waiting = (swReg && swReg.waiting) || pendingUpdateWorker;
   if (waiting) {
