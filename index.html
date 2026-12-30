@@ -85,7 +85,7 @@
   .status-line { text-align: center; font-size: 12px; color: #6f6c63; margin-top: 6px; min-height: 14px; }
   /* Screen transitions */
   #screen-lobby, #screen-waiting, #screen-game, #screen-offline { animation: rise .35s cubic-bezier(.22,1,.36,1) both; }
-  .off-qr { display: block; width: min(88vw, 340px); height: auto; margin: 14px auto; border-radius: 14px; background: #fff; padding: 6px; }
+  .off-qr { display: block; width: min(88vw, 340px); max-width: 88vw; height: auto; margin: 14px auto; border-radius: 14px; background: #fff; padding: 6px; }
   .off-video { width: 100%; border-radius: 14px; margin: 12px 0; background: #000; }
   .off-paste { width: 100%; min-height: 84px; border: 1px solid #141414; border-radius: 12px; padding: 10px; font: inherit; font-size: 12px; margin-top: 10px; resize: vertical; }
   .off-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.7; word-break: break-all; background: #fff; border: 1px solid #d9d6cc; border-radius: 12px; padding: 10px; margin: 12px 0 0; color: #141414; }
@@ -1222,7 +1222,7 @@ function stopOfflineScan() {
 }
 async function scanOffQR(cb) {
   stopOfflineScan();
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.jsQR) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || (!window.jsQR && !('BarcodeDetector' in window))) {
     $('off-status').textContent = 'Code scanner unavailable here. Use Paste code.';
     return;
   }
@@ -1240,21 +1240,47 @@ async function scanOffQR(cb) {
   v.classList.remove('hidden');
   try { await v.play(); } catch (e) {}
   const grab = document.createElement('canvas'), g = grab.getContext('2d', { willReadFrequently: true });
-  const tick = () => {
+  let detector = null;
+  try { if ('BarcodeDetector' in window) detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; }
+  const scanStart = Date.now();
+  let escalated = false;
+  const tryJsQR = () => {
+    try {
+      const f = jsQR(g.getImageData(0, 0, grab.width, grab.height).data, grab.width, grab.height, { inversionAttempts: 'attemptBoth' });
+      return f && f.data ? f.data : null;
+    } catch (e) { return null; }
+  };
+  const tick = async () => {
     if (!offScanCb) return;
     if (v.videoWidth && v.readyState >= 2) {
-      grab.width = v.videoWidth; grab.height = v.videoHeight;
-      g.drawImage(v, 0, 0);
-      let found = null;
-      try { found = jsQR(g.getImageData(0, 0, grab.width, grab.height).data, grab.width, grab.height, { inversionAttempts: 'attemptBoth' }); } catch (e) {}
-      if (found && found.data) {
+      let data = null;
+      if (detector) {
+        try { const codes = await detector.detect(v); if (codes && codes.length) data = codes[0].rawValue; } catch (e) {}
+      }
+      if (!data && offScanCb && window.jsQR) {
+        // Downscaled pass first (fast, less moiré), then full-res for dense codes.
+        grab.width = Math.min(v.videoWidth, 1280);
+        grab.height = Math.max(2, Math.round(v.videoHeight * grab.width / v.videoWidth));
+        g.drawImage(v, 0, 0, grab.width, grab.height);
+        data = tryJsQR();
+        if (!data) {
+          grab.width = v.videoWidth; grab.height = v.videoHeight;
+          g.drawImage(v, 0, 0);
+          data = tryJsQR();
+        }
+      }
+      if (data) {
         const done = offScanCb;
         stopOfflineScan();
-        done(found.data);
+        done(data);
         return;
       }
+      if (!escalated && Date.now() - scanStart > 8000) {
+        escalated = true;
+        $('off-status').textContent = 'Still scanning… move closer, or use Paste code.';
+      }
     }
-    offScanRaf = requestAnimationFrame(tick);
+    if (offScanCb) offScanRaf = requestAnimationFrame(tick);
   };
   tick();
 }
@@ -1276,16 +1302,22 @@ function showOffQR(code) {
     $('off-status').textContent = 'QR unavailable here. Use Copy code.';
     return false;
   }
-  for (const lvl of ['M', 'L']) {
+  for (const lvl of ['L', 'M']) { // sparsest first: easiest for a camera to read off a screen
     try {
       const qr = qrcode(0, lvl); qr.addData(code); qr.make();
-      const n = qr.getModuleCount(), size = 340, cell = size / (n + 8);
+      const n = qr.getModuleCount();
+      // Exact integer modules, no fractional seams or overlap bleed —
+      // fractional cells corrupted the QR so badly no scanner could read it.
+      const budget = Math.min(window.innerWidth * 0.88 || 340, 400); // fit the screen 1:1, no resampling blur
+      const cell = Math.max(4, Math.floor(budget / (n + 8)));
+      const size = (n + 8) * cell;
       cv.width = cv.height = size;
+      cv.style.width = size + 'px';
       const g = cv.getContext('2d');
       g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
       g.fillStyle = '#141414';
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
-        if (qr.isDark(r, c)) g.fillRect(Math.floor((c + 4) * cell), Math.floor((r + 4) * cell), Math.ceil(cell) + 1, Math.ceil(cell) + 1);
+        if (qr.isDark(r, c)) g.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
       cv.classList.remove('hidden');
       return true;
     } catch (e) { /* too long at this level: retry looser */ }
