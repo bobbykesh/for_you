@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Neon Air Hockey — PIN Rooms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: 'Inter', system-ui, sans-serif;
+    background: #05060f;
+    color: #eef2ff;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(600px 400px at 15% 10%, rgba(0,229,255,.14), transparent 60%),
+      radial-gradient(600px 400px at 85% 90%, rgba(255,45,149,.14), transparent 60%),
+      linear-gradient(180deg, #070818, #05060f);
+    pointer-events: none;
+  }
+  .wrap { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; min-height: 100%; display: flex; flex-direction: column; }
+  h1.logo {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; text-align: center;
+    font-size: clamp(28px, 7vw, 44px); margin: 18px 0 4px; letter-spacing: 2px;
+    background: linear-gradient(90deg, #00e5ff, #7c4dff, #ff2d95);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px rgba(0,229,255,.35));
+  }
+  .sub { text-align: center; color: #9aa3c7; font-size: 14px; margin: 0 0 22px; }
+  .card {
+    background: rgba(13,16,38,.82); border: 1px solid rgba(124,140,255,.22);
+    border-radius: 20px; padding: 22px; backdrop-filter: blur(8px);
+    box-shadow: 0 20px 50px rgba(0,0,0,.45);
+  }
+  .btn {
+    display: block; width: 100%; border: none; cursor: pointer;
+    padding: 16px 18px; border-radius: 14px; font-size: 16px; font-weight: 800;
+    margin: 10px 0; transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+    touch-action: manipulation; font-family: inherit;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: linear-gradient(135deg, #00e5ff, #2979ff); color: #02101f; box-shadow: 0 8px 24px rgba(0,229,255,.35); }
+  .btn-pink { background: linear-gradient(135deg, #ff2d95, #ff6ec7); color: #fff; box-shadow: 0 8px 24px rgba(255,45,149,.35); }
+  .btn-ghost { background: rgba(255,255,255,.07); color: #dbe4ff; border: 1px solid rgba(255,255,255,.16); }
+  .btn-danger { background: rgba(255,80,80,.14); color: #ff9a9a; border: 1px solid rgba(255,80,80,.35); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .pin-input {
+    width: 100%; padding: 16px; font-size: 28px; letter-spacing: 12px; text-align: center;
+    font-family: 'Orbitron', monospace; font-weight: 700; color: #00e5ff;
+    background: #070a1d; border: 2px solid rgba(0,229,255,.4); border-radius: 14px; outline: none;
+  }
+  .pin-input:focus { border-color: #00e5ff; box-shadow: 0 0 0 4px rgba(0,229,255,.15); }
+  .pin-input::placeholder { color: #3d4670; }
+  .err { color: #ff8fa3; font-size: 13px; min-height: 18px; margin: 8px 2px 0; text-align: center; }
+  .hint { color: #8b94b8; font-size: 13px; line-height: 1.6; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #888; }
+  .dot.on { background: #2ee6a8; box-shadow: 0 0 8px #2ee6a8; }
+  .dot.off { background: #ff5c5c; box-shadow: 0 0 8px #ff5c5c; }
+  .big-pin {
+    font-family: 'Orbitron', monospace; font-size: 52px; font-weight: 900; letter-spacing: 10px;
+    text-align: center; color: #00e5ff; text-shadow: 0 0 24px rgba(0,229,255,.6); margin: 14px 0;
+  }
+  .spinner { width: 34px; height: 34px; margin: 10px auto; border-radius: 50%; border: 4px solid rgba(255,255,255,.12); border-top-color: #00e5ff; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hidden { display: none !important; }
+
+  /* Game screen */
+  #screen-game { padding: 10px 10px 20px; }
+  .scorebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 2px 10px; }
+  .score-box { flex: 1; text-align: center; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+  .score-box .who { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .85; }
+  .score-box .num { font-family: 'Orbitron', sans-serif; font-size: 30px; font-weight: 900; line-height: 1.1; }
+  .score-box.you { border-color: rgba(0,229,255,.5); } .score-box.you .num { color: #00e5ff; text-shadow: 0 0 14px rgba(0,229,255,.7); }
+  .score-box.opp { border-color: rgba(255,45,149,.5); } .score-box.opp .num { color: #ff2d95; text-shadow: 0 0 14px rgba(255,45,149,.7); }
+  .vs { font-family: 'Orbitron', sans-serif; font-weight: 900; color: #8b94b8; font-size: 13px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .topbar .pin-badge { font-family: 'Orbitron', monospace; font-size: 13px; color: #9aa3c7; }
+  .icon-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: #fff; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
+  .canvas-holder { position: relative; width: min(94vw, 430px); margin: 0 auto; }
+  canvas {
+    display: block; width: 100%; height: auto; border-radius: 18px;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    box-shadow: 0 0 0 2px rgba(0,229,255,.35), 0 0 40px rgba(0,229,255,.18), 0 24px 60px rgba(0,0,0,.6);
+    background: #0a0d24;
+  }
+  .overlay {
+    position: absolute; inset: 0; border-radius: 18px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px;
+    background: rgba(4,6,20,.82); backdrop-filter: blur(4px); z-index: 5;
+  }
+  .overlay h2 { font-family: 'Orbitron', sans-serif; margin: 0 0 8px; font-size: 30px; }
+  .overlay p { color: #aab3d6; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+  .overlay .btn { max-width: 280px; }
+  .count-num { font-family: 'Orbitron', sans-serif; font-size: 84px; font-weight: 900; color: #fff; text-shadow: 0 0 30px #00e5ff; }
+  .goal-flash { position: absolute; inset: 0; border-radius: 18px; pointer-events: none; z-index: 4; opacity: 0; }
+  .goal-flash.show { animation: flash .9s ease; }
+  @keyframes flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+  .status-line { text-align: center; font-size: 12px; color: #8b94b8; margin-top: 10px; min-height: 16px; }
+  details.howto { margin-top: 16px; }
+  details.howto summary { cursor: pointer; color: #9aa3c7; font-size: 13px; font-weight: 700; }
+  details.howto ul { color: #8b94b8; font-size: 13px; line-height: 1.7; padding-left: 18px; }
+  .diff-row { display: flex; gap: 8px; margin: 8px 0 4px; }
+  .diff-row button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: #dbe4ff; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .diff-row button.sel { background: linear-gradient(135deg, #00e5ff, #2979ff); color: #02101f; border-color: transparent; }
+  .back-link { display: block; text-align: center; margin-top: 14px; color: #8b94b8; font-size: 13px; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOBBY -->
+  <section id="screen-lobby">
+    <h1 class="logo">NEON AIR<br>HOCKEY</h1>
+    <p class="sub">Private PIN rooms · First to 7 wins · Play from anywhere</p>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span class="badge"><span class="dot" id="net-dot"></span><span id="net-label">Checking connection…</span></span>
+        <button class="icon-btn" id="mute-btn" title="Sound on/off">🔊</button>
+      </div>
+
+      <button class="btn btn-primary" id="btn-create">➕ Create Room</button>
+      <button class="btn btn-pink" id="btn-join-toggle">🔑 Join Room</button>
+
+      <div id="join-box" class="hidden">
+        <input class="pin-input" id="pin-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6 digit room code" />
+        <button class="btn btn-primary" id="btn-join">Join Game</button>
+        <div class="err" id="join-err"></div>
+      </div>
+
+      <div style="text-align:center;color:#5b648f;font-size:12px;margin:14px 0 4px;">— or practice solo —</div>
+      <div class="diff-row" id="diff-row">
+        <button data-diff="easy">Easy</button>
+        <button data-diff="normal" class="sel">Normal</button>
+        <button data-diff="hard">Hard</button>
+      </div>
+      <button class="btn btn-ghost" id="btn-solo">🤖 Play vs Computer</button>
+
+      <details class="howto">
+        <summary>How to play</summary>
+        <ul>
+          <li><b>Create Room</b> → share the 6-digit code. Your friend taps <b>Join Room</b> and enters it.</li>
+          <li>Drag your mallet with mouse or finger. You can't cross the center line.</li>
+          <li>Your goal is always at the bottom of your screen. First to <b>7</b> wins.</li>
+          <li>Swing fast to shoot hard — mallet speed transfers to the puck.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- WAITING -->
+  <section id="screen-waiting" class="hidden">
+    <div class="card" style="text-align:center;">
+      <div class="hint" style="font-weight:800;letter-spacing:1px;">YOUR ROOM CODE</div>
+      <div class="big-pin" id="wait-pin">------</div>
+      <div class="row">
+        <button class="btn btn-primary" id="btn-copy">📋 Copy Code</button>
+        <button class="btn btn-ghost" id="btn-share">↗ Share</button>
+      </div>
+      <div class="spinner"></div>
+      <p class="hint" id="wait-msg">Waiting for opponent…<br>Send them the code and this link.</p>
+      <button class="btn btn-danger" id="btn-cancel-wait">Cancel</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="screen-game" class="hidden">
+    <div class="topbar">
+      <span class="pin-badge" id="game-pin-badge">ROOM ••••••</span>
+      <span>
+        <button class="icon-btn" id="mute-btn-2" title="Sound on/off">🔊</button>
+        <button class="icon-btn" id="btn-leave-top">Leave</button>
+      </span>
+    </div>
+    <div class="scorebar">
+      <div class="score-box you"><div class="who">YOU · CYAN</div><div class="num" id="score-you">0</div></div>
+      <div class="vs">FIRST<br>TO 7</div>
+      <div class="score-box opp"><div class="who" id="opp-label">OPPONENT · PINK</div><div class="num" id="score-opp">0</div></div>
+    </div>
+    <div class="canvas-holder">
+      <canvas id="game" width="400" height="640"></canvas>
+      <div class="goal-flash" id="goal-flash"></div>
+
+      <div class="overlay hidden" id="ov-countdown"><div class="count-num" id="count-num">3</div><p id="count-sub">Get ready…</p></div>
+
+      <div class="overlay hidden" id="ov-disconnect">
+        <h2>😕 Opponent left</h2>
+        <p>Your opponent disconnected or left the room.</p>
+        <button class="btn btn-primary" id="btn-disc-new">Create New Room</button>
+        <button class="btn btn-ghost" id="btn-disc-lobby">Back to Lobby</button>
+      </div>
+
+      <div class="overlay hidden" id="ov-gameover">
+        <h2 id="go-title">You Win! 🏆</h2>
+        <p id="go-score">7 — 3</p>
+        <p id="go-rematch-msg" class="hidden">Opponent wants a rematch…</p>
+        <button class="btn btn-primary" id="btn-rematch">🔁 Rematch</button>
+        <button class="btn btn-pink hidden" id="btn-rematch-accept">✅ Accept Rematch</button>
+        <button class="btn btn-ghost" id="btn-go-leave">Leave Room</button>
+      </div>
+
+      <div class="overlay hidden" id="ov-rematch">
+        <h2>🔁 Rematch?</h2>
+        <p>Your opponent wants to play again.</p>
+        <button class="btn btn-primary" id="btn-rematch-yes">Yes, let's go!</button>
+        <button class="btn btn-ghost" id="btn-rematch-no">No thanks</button>
+      </div>
+    </div>
+    <div class="status-line" id="status-line">Drag your mallet to play</div>
+  </section>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   CONFIG — Supabase Realtime powers the PIN rooms (no server
+   code needed). The anon key is safe to ship in the browser.
+   Override via URL: ?sb_url=...&sb_key=... or localStorage.
+   ============================================================ */
+const DEFAULT_SB_URL = 'https://bmbacsuqpimkpvevjovi.supabase.co';
+const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtYmFjc3VxcGlta3B2ZXZqb3ZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1ODE0MTQsImV4cCI6MjExNDE1NzQxNH0.oBKDAklWR1gahzgjt-s9OeKCVXGFKDbA1RuHaZYhd-A';
+const SB_URL = new URLSearchParams(location.search).get('sb_url') || localStorage.getItem('sb_url') || DEFAULT_SB_URL;
+const SB_KEY = new URLSearchParams(location.search).get('sb_key') || localStorage.getItem('sb_key') || DEFAULT_SB_KEY;
+
+/* Table (logical units, host view: P1 bottom / P2 top) */
+const W = 400, H = 640;
+const PUCK_R = 14, MALLET_R = 26, GOAL_W = 170, WIN_SCORE = 7;
+const FRICTION = 0.35;          // velocity retained per second factor base
+const WALL_REST = 0.86, MALLET_REST = 0.92;
+const MAX_PUCK_SPEED = 1400;
+
+const $ = id => document.getElementById(id);
+const canvas = $('game'), ctx = canvas.getContext('2d');
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = W * DPR; canvas.height = H * DPR; ctx.scale(DPR, DPR);
+
+/* ---------------- Audio (synth, no files) ---------------- */
+let audioCtx = null, muted = localStorage.getItem('ah_muted') === '1';
+function ac() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; }
+function tone(freq, dur, type, vol, when = 0, slideTo = null) {
+  if (muted) return;
+  try {
+    const a = ac(), o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, a.currentTime + when);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, a.currentTime + when + dur);
+    g.gain.setValueAtTime(vol, a.currentTime + when);
+    g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + when + dur);
+    o.connect(g).connect(a.destination); o.start(a.currentTime + when); o.stop(a.currentTime + when + dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
+const sfx = {
+  hit: i => tone(180 + Math.min(i, 1) * 320, 0.07, 'square', 0.10 + i * 0.12),
+  wall: () => tone(140, 0.06, 'triangle', 0.08),
+  goal: mine => { tone(523, .12, 'square', .12); tone(659, .12, 'square', .12, .09); tone(784, .22, 'square', .14, .18); if (!mine) tone(392, .3, 'sawtooth', .08, .05, 196); },
+  count: last => tone(last ? 880 : 440, last ? .3 : .12, 'sine', .14),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .25, 'square', .12, i * .13)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .28, 'sawtooth', .09, i * .15)),
+  join: () => tone(660, .12, 'sine', .12, 0, 990),
+};
+function setMuted(m) { muted = m; localStorage.setItem('ah_muted', m ? '1' : '0'); $('mute-btn').textContent = m ? '🔇' : '🔊'; $('mute-btn-2').textContent = m ? '🔇' : '🔊'; }
+$('mute-btn').onclick = () => setMuted(!muted);
+$('mute-btn-2').onclick = () => setMuted(!muted);
+setMuted(muted);
+
+/* ---------------- Game state ---------------- */
+const S = {
+  mode: 'lobby',           // lobby | waiting | solo | host | guest
+  role: 1,                 // my player number (1 = bottom/cyan in host coords)
+  pin: null,
+  phase: 'idle',           // idle | countdown | playing | goal | gameover
+  puck: { x: W/2, y: H/2, vx: 0, vy: 0 },
+  m: [null, { x: W/2, y: H - 90, vx: 0, vy: 0 }, { x: W/2, y: 90, vx: 0, vy: 0 }], // 1-indexed
+  score: [0, 0, 0],
+  serveDir: 1,             // +1 toward bottom(P1), -1 toward top(P2)
+  phaseT: 0, countVal: 4,
+  lastStateAt: 0, lastGuestMalletAt: 0,
+  guestPresent: false, rematchRequested: false, rematchPending: false,
+  difficulty: 'normal',
+  shake: 0, sparks: [], trail: [],
+  raf: 0, lastTs: 0, lastBroadcast: 0, lastMalletSend: 0,
+  myMalletTarget: null, pointerDown: false,
+};
+const DIFF = { easy: { speed: 400, err: 26 }, normal: { speed: 580, err: 12 }, hard: { speed: 820, err: 4 } };
+
+function resetPositions(serveDir) {
+  S.puck = { x: W/2, y: H/2, vx: 0, vy: 0 };
+  S.m[1] = { x: W/2, y: H - 90, vx: 0, vy: 0 };
+  S.m[2] = { x: W/2, y: 90, vx: 0, vy: 0 };
+  S.serveDir = serveDir; S.trail = [];
+}
+function startCountdown(short) {
+  S.phase = 'countdown'; S.phaseT = 0; S.countVal = short ? 2 : 4;
+  resetPositions(S.serveDir);
+  $('ov-countdown').classList.remove('hidden');
+}
+function servePuck() {
+  const a = (Math.random() - 0.5) * 0.9; // angle spread
+  const sp = 260;
+  S.puck.vx = Math.sin(a) * sp; S.puck.vy = Math.cos(a) * sp * S.serveDir;
+  S.phase = 'playing';
+  $('ov-countdown').classList.add('hidden');
+}
+
+/* ---------------- Physics (host / solo authoritative) ---------------- */
+function clampMallet(m, player) {
+  m.x = Math.max(MALLET_R, Math.min(W - MALLET_R, m.x));
+  if (player === 1) m.y = Math.max(H/2 + MALLET_R, Math.min(H - MALLET_R, m.y));
+  else m.y = Math.max(MALLET_R, Math.min(H/2 - MALLET_R, m.y));
+}
+function collideMallet(m) {
+  const p = S.puck;
+  let dx = p.x - m.x, dy = p.y - m.y;
+  let d = Math.hypot(dx, dy), min = PUCK_R + MALLET_R;
+  if (d === 0) { dx = 0; dy = -1; d = 1; }
+  if (d < min) {
+    const nx = dx / d, ny = dy / d;
+    p.x = m.x + nx * min; p.y = m.y + ny * min;
+    const rvx = p.vx - m.vx, rvy = p.vy - m.vy;
+    const vn = rvx * nx + rvy * ny;
+    if (vn < 0) {
+      p.vx -= (1 + MALLET_REST) * vn * nx;
+      p.vy -= (1 + MALLET_REST) * vn * ny;
+      p.vx += m.vx * 0.25; p.vy += m.vy * 0.25; // extra swipe power
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > MAX_PUCK_SPEED) { p.vx *= MAX_PUCK_SPEED / sp; p.vy *= MAX_PUCK_SPEED / sp; }
+      const impact = Math.min(1, Math.abs(vn) / 900);
+      if (impact > 0.12) { sfx.hit(impact); spawnSparks(p.x, p.y, impact); if (impact > 0.55) S.shake = Math.min(10, impact * 10); }
+    }
+  }
+}
+function physicsStep(dt) {
+  const p = S.puck;
+  // friction (frame-rate independent)
+  const f = Math.pow(0.55, dt); p.vx *= f; p.vy *= f;
+  if (Math.hypot(p.vx, p.vy) < 6) { p.vx = 0; p.vy = 0; }
+  p.x += p.vx * dt; p.y += p.vy * dt;
+
+  // side walls
+  if (p.x < PUCK_R) { p.x = PUCK_R; p.vx = Math.abs(p.vx) * WALL_REST; sfx.wall(); }
+  if (p.x > W - PUCK_R) { p.x = W - PUCK_R; p.vx = -Math.abs(p.vx) * WALL_REST; sfx.wall(); }
+
+  const inGoalX = p.x > W/2 - GOAL_W/2 && p.x < W/2 + GOAL_W/2;
+  // top end (P2 goal) — P1 scores
+  if (p.y < PUCK_R) {
+    if (inGoalX && p.y < -PUCK_R * 0.4) return onGoal(1);
+    if (!inGoalX) { p.y = PUCK_R; p.vy = Math.abs(p.vy) * WALL_REST; sfx.wall(); }
+  }
+  // bottom end (P1 goal) — P2 scores
+  if (p.y > H - PUCK_R) {
+    if (inGoalX && p.y > H + PUCK_R * 0.4) return onGoal(2);
+    if (!inGoalX) { p.y = H - PUCK_R; p.vy = -Math.abs(p.vy) * WALL_REST; sfx.wall(); }
+  }
+  collideMallet(S.m[1]); collideMallet(S.m[2]);
+}
+function onGoal(scorer) {
+  S.score[scorer]++;
+  S.serveDir = scorer === 1 ? -1 : 1; // serve toward player who conceded
+  S.phase = 'goal'; S.phaseT = 0;
+  S.puck.vx = 0; S.puck.vy = 0;
+  S.shake = 12;
+  const mine = scorer === S.role;
+  sfx.goal(mine);
+  flashGoal(scorer === 1 ? '#00e5ff' : '#ff2d95');
+  for (let i = 0; i < 26; i++) spawnSparks(W/2 + (Math.random()-.5)*GOAL_W, scorer === 1 ? 10 : H - 10, 1);
+  updateScoreboard();
+  if (S.score[scorer] >= WIN_SCORE) { S.phase = 'gameover'; showGameOver(scorer === S.role); }
+  if (S.mode === 'host') sendSys({ type: 'goal', scorer, s1: S.score[1], s2: S.score[2] });
+}
+
+/* ---------------- AI (solo) ---------------- */
+function aiStep(dt) {
+  const ai = S.m[2], p = S.puck, d = DIFF[S.difficulty];
+  let tx = W/2, ty = 90;
+  const coming = p.vy < -40 || (Math.abs(p.vy) < 60 && p.y < H/2);
+  if (coming) { tx = p.x + p.vx * 0.18; ty = Math.max(MALLET_R + 6, Math.min(H/2 - MALLET_R, p.y - 34)); }
+  else if (Math.abs(p.vx) + Math.abs(p.vy) > 30 && p.y < H/2) { tx = p.x; ty = Math.min(H/2 - MALLET_R, p.y - 40); }
+  tx += (Math.random() - 0.5) * d.err * 2;
+  const dx = tx - ai.x, dy = ty - ai.y, dist = Math.hypot(dx, dy);
+  if (dist > 2) {
+    const step = Math.min(dist, d.speed * dt);
+    ai.vx = (dx / dist) * d.speed; ai.vy = (dy / dist) * d.speed;
+    ai.x += (dx / dist) * step; ai.y += (dy / dist) * step;
+  } else { ai.vx = 0; ai.vy = 0; }
+  clampMallet(ai, 2);
+}
+
+/* ---------------- Rendering ---------------- */
+function toScreen(x, y) { return S.role === 2 ? { x: W - x, y: H - y } : { x, y }; }
+function spawnSparks(x, y, power) {
+  for (let i = 0; i < Math.floor(4 + power * 10); i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 260 * power;
+    S.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.3, t: 0, c: power > .5 ? '#fff' : '#00e5ff' });
+  }
+}
+function flashGoal(color) {
+  const f = $('goal-flash'); f.style.background = `radial-gradient(circle, ${color}55, transparent 70%)`;
+  f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+}
+function drawTable() {
+  ctx.clearRect(0, 0, W, H);
+  // surface
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#101433'); g.addColorStop(0.5, '#0a0d24'); g.addColorStop(1, '#101433');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // halves tint (screen-oriented: bottom = you/cyan, top = opp/pink)
+  ctx.fillStyle = 'rgba(0,229,255,0.05)'; ctx.fillRect(0, H/2, W, H/2);
+  ctx.fillStyle = 'rgba(255,45,149,0.05)'; ctx.fillRect(0, 0, W, H/2);
+  // center line + circle
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2, H/2, 62, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  [[W/2, H/2], [90, H/4], [W-90, H/4], [90, 3*H/4], [W-90, 3*H/4]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); });
+  // goals (screen: bottom cyan = yours, top pink = opp)
+  drawGoal(0, '#ff2d95'); drawGoal(H, '#00e5ff');
+  // border glow
+  ctx.strokeStyle = 'rgba(124,140,255,0.5)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, W - 4, H - 4);
+}
+function drawGoal(y, color) {
+  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 18;
+  ctx.fillStyle = color; ctx.fillRect(W/2 - GOAL_W/2, y === 0 ? 0 : H - 10, GOAL_W, 10);
+  ctx.restore();
+}
+function drawMallet(m, color, isMe) {
+  const s = toScreen(m.x, m.y);
+  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = isMe ? 22 : 14;
+  ctx.fillStyle = '#0b0e26'; ctx.beginPath(); ctx.arc(s.x, s.y, MALLET_R, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = color; ctx.stroke();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function render(dt) {
+  ctx.save();
+  if (S.shake > 0.3) { ctx.translate((Math.random()-.5) * S.shake, (Math.random()-.5) * S.shake); S.shake *= Math.pow(0.001, dt); }
+  drawTable();
+  // trail
+  S.trail.push({ x: S.puck.x, y: S.puck.y }); if (S.trail.length > 14) S.trail.shift();
+  S.trail.forEach((t, i) => {
+    const s = toScreen(t.x, t.y);
+    ctx.fillStyle = `rgba(255,255,255,${(i / S.trail.length) * 0.22})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, PUCK_R * (0.4 + 0.6 * i / S.trail.length), 0, Math.PI * 2); ctx.fill();
+  });
+  // sparks
+  S.sparks = S.sparks.filter(sp => (sp.t += dt) < sp.life);
+  S.sparks.forEach(sp => {
+    const s = toScreen(sp.x, sp.y);
+    ctx.fillStyle = sp.c; ctx.globalAlpha = 1 - sp.t / sp.life;
+    ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+  });
+  drawMallet(S.m[2], '#ff2d95', S.role === 2);
+  drawMallet(S.m[1], '#00e5ff', S.role === 1);
+  // puck
+  const ps = toScreen(S.puck.x, S.puck.y);
+  ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 20;
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ps.x, ps.y, PUCK_R, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#c7d2ff'; ctx.beginPath(); ctx.arc(ps.x - 4, ps.y - 4, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+function updateScoreboard() {
+  $('score-you').textContent = S.score[S.role];
+  $('score-opp').textContent = S.score[S.role === 1 ? 2 : 1];
+}
+
+/* ---------------- Main loop ---------------- */
+function loop(ts) {
+  S.raf = requestAnimationFrame(loop);
+  const dt = Math.min(0.033, (ts - S.lastTs) / 1000 || 0.016); S.lastTs = ts;
+  const authoritative = S.mode === 'host' || S.mode === 'solo';
+
+  if (authoritative) {
+    if (S.phase === 'countdown') {
+      S.phaseT += dt;
+      const v = Math.ceil(3 - S.phaseT);
+      if (v !== S.countVal && v >= 0) { S.countVal = v; $('count-num').textContent = v === 0 ? 'GO!' : v; sfx.count(v === 0); }
+      if (S.phaseT >= 3) servePuck();
+    } else if (S.phase === 'playing') {
+      if (S.mode === 'solo') aiStep(dt);
+      physicsStep(dt);
+    } else if (S.phase === 'goal') {
+      S.phaseT += dt;
+      if (S.phaseT > 1.4) startCountdown(true);
+    }
+    // host broadcasts state ~30Hz
+    if (S.mode === 'host' && ts - S.lastBroadcast > 33) { S.lastBroadcast = ts; broadcastState(); }
+    // host disconnect watchdog
+    if (S.mode === 'host' && S.phase === 'playing' && S.guestPresent && performance.now() - S.lastGuestMalletAt > 5000) showDisconnect();
+  } else if (S.mode === 'guest') {
+    // guest watchdog: no state for 5s during play
+    if (S.phase === 'playing' && performance.now() - S.lastStateAt > 5000) showDisconnect();
+    // smooth interpolation toward latest state
+    if (S.target) {
+      const k = 1 - Math.pow(0.0001, dt);
+      S.puck.x += (S.target.puck.x - S.puck.x) * k; S.puck.y += (S.target.puck.y - S.puck.y) * k;
+      const opp = S.role === 1 ? 2 : 1;
+      S.m[opp].x += (S.target.m[opp].x - S.m[opp].x) * k; S.m[opp].y += (S.target.m[opp].y - S.m[opp].y) * k;
+    }
+  }
+  render(dt);
+}
+
+/* ---------------- Input ---------------- */
+function pointerToHost(e) {
+  const r = canvas.getBoundingClientRect();
+  const cx = (e.clientX - r.left) / r.width * W;
+  const cy = (e.clientY - r.top) / r.height * H;
+  return S.role === 2 ? { x: W - cx, y: H - cy } : { x: cx, y: cy };
+}
+let lastPointer = null, lastPointerT = 0;
+function onPointer(e) {
+  if (S.phase !== 'playing' && S.phase !== 'countdown') return;
+  e.preventDefault();
+  const pos = pointerToHost(e);
+  const me = S.m[S.role];
+  const now = performance.now();
+  const dt = Math.max(1, now - lastPointerT) / 1000;
+  if (lastPointer) {
+    let vx = (pos.x - lastPointer.x) / dt, vy = (pos.y - lastPointer.y) / dt;
+    const sp = Math.hypot(vx, vy), cap = 2200;
+    if (sp > cap) { vx *= cap / sp; vy *= cap / sp; }
+    me.vx = me.vx * 0.5 + vx * 0.5; me.vy = me.vy * 0.5 + vy * 0.5;
+  }
+  lastPointer = pos; lastPointerT = now;
+  me.x = pos.x; me.y = pos.y;
+  clampMallet(me, S.role);
+  if (S.mode === 'guest' && now - S.lastMalletSend > 33) {
+    S.lastMalletSend = now;
+    sendBroadcast('mallet', { player: S.role, x: me.x, y: me.y, vx: me.vx, vy: me.vy });
+  }
+}
+canvas.addEventListener('pointerdown', e => { S.pointerDown = true; canvas.setPointerCapture(e.pointerId); onPointer(e); });
+canvas.addEventListener('pointermove', e => { if (S.pointerDown || e.pointerType === 'mouse') onPointer(e); });
+canvas.addEventListener('pointerup', () => { S.pointerDown = false; });
+canvas.addEventListener('pointercancel', () => { S.pointerDown = false; });
+document.addEventListener('touchmove', e => { if (S.mode === 'solo' || S.mode === 'host' || S.mode === 'guest') e.preventDefault(); }, { passive: false });
+
+/* ============================================================
+   MULTIPLAYER — Supabase Realtime Broadcast + Presence
+   Channel per PIN: air-hockey-{pin}. Host is authoritative.
+   ============================================================ */
+let sb = null, channel = null, playerId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+let joinTimer = null;
+
+function netStatus(ok, label) { $('net-dot').className = 'dot ' + (ok ? 'on' : 'off'); $('net-label').textContent = label; }
+function initSupabase() {
+  if (!window.supabase) { netStatus(false, 'Realtime library failed to load — Solo mode still works'); return false; }
+  try { sb = window.supabase.createClient(SB_URL, SB_KEY); netStatus(true, 'Online — PIN rooms ready'); return true; }
+  catch (e) { netStatus(false, 'Could not connect — Solo mode still works'); return false; }
+}
+function genPin() { return String(Math.floor(100000 + Math.random() * 900000)); }
+function sendBroadcast(event, payload) { if (channel) channel.send({ type: 'broadcast', event, payload }); }
+function sendSys(payload) { sendBroadcast('sys', payload); }
+function broadcastState() {
+  sendBroadcast('state', {
+    puck: { x: S.puck.x, y: S.puck.y, vx: S.puck.vx, vy: S.puck.vy },
+    m1: { x: S.m[1].x, y: S.m[1].y }, m2: { x: S.m[2].x, y: S.m[2].y },
+    s1: S.score[1], s2: S.score[2], phase: S.phase, serveDir: S.serveDir, t: Date.now(),
+  });
+}
+
+function openChannel(pin, onReady) {
+  closeChannel();
+  channel = sb.channel(`air-hockey-${pin}`, {
+    config: { broadcast: { self: false }, presence: { key: playerId } },
+  });
+  channel
+    .on('broadcast', { event: 'mallet' }, ({ payload }) => {
+      if (S.mode !== 'host' || !payload) return;
+      const m = S.m[payload.player]; if (!m) return;
+      m.x = payload.x; m.y = payload.y; m.vx = payload.vx || 0; m.vy = payload.vy || 0;
+      clampMallet(m, payload.player);
+      S.lastGuestMalletAt = performance.now();
+    })
+    .on('broadcast', { event: 'state' }, ({ payload }) => {
+      if (S.mode !== 'guest' || !payload) return;
+      S.lastStateAt = performance.now();
+      S.target = { puck: payload.puck, m: [null, payload.m1, payload.m2] };
+      S.score[1] = payload.s1; S.score[2] = payload.s2; updateScoreboard();
+      if (payload.phase !== S.phase) {
+        S.phase = payload.phase;
+        if (S.phase === 'countdown') { $('ov-countdown').classList.remove('hidden'); $('count-num').textContent = '3'; }
+        if (S.phase === 'playing') $('ov-countdown').classList.add('hidden');
+        if (S.phase === 'gameover') showGameOver(S.score[S.role] > S.score[S.role === 1 ? 2 : 1]);
+      }
+      // snap puck on serve/reset
+      if (Math.hypot(payload.puck.x - S.puck.x, payload.puck.y - S.puck.y) > 120) { S.puck.x = payload.puck.x; S.puck.y = payload.puck.y; }
+    })
+    .on('broadcast', { event: 'sys' }, ({ payload }) => onSys(payload))
+    .on('presence', { event: 'sync' }, () => {
+      const members = Object.values(channel.presenceState());
+      if (S.mode === 'host') {
+        const guest = members.some(m => m.role === 2);
+        if (guest && !S.guestPresent) {
+          S.guestPresent = true; S.lastGuestMalletAt = performance.now();
+          sfx.join(); $('wait-msg').innerHTML = 'Opponent joined! Starting… 🎉';
+          setTimeout(() => { if (S.mode === 'host' && S.phase === 'idle') { startCountdown(false); broadcastState(); } }, 900);
+        }
+      }
+    })
+    .on('presence', { event: 'leave' }, ({ key }) => {
+      if (key === playerId) return;
+      if (S.mode === 'host' && S.guestPresent && (S.phase === 'playing' || S.phase === 'countdown')) showDisconnect();
+      if (S.mode === 'guest' && S.phase === 'playing') showDisconnect();
+    })
+    .subscribe(async status => {
+      if (status === 'SUBSCRIBED') {
+        await channel.track({ role: S.role, playerId, at: Date.now() });
+        onReady && onReady();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        netStatus(false, 'Realtime connection issue — try again');
+      }
+    });
+}
+function closeChannel() {
+  if (channel) { try { channel.untrack(); sb.removeChannel(channel); } catch (e) {} channel = null; }
+  if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
+}
+function onSys(p) {
+  if (!p) return;
+  if (p.type === 'join' && S.mode === 'host') {
+    if (S.guestPresent || S.phase !== 'idle') { sendSys({ type: 'reject', reason: S.phase !== 'idle' ? 'started' : 'full' }); return; }
+    // presence sync will trigger countdown; nudge state too
+    sendSys({ type: 'welcome' });
+  }
+  if (p.type === 'reject' && S.mode === 'guest') {
+    $('join-err').textContent = p.reason === 'full' ? 'That room is already full (2 players).' : 'That game has already started.';
+    cleanupToLobby();
+  }
+  if (p.type === 'welcome' && S.mode === 'guest') { /* host acknowledged; state follows */ }
+  if (p.type === 'goal' && S.mode === 'guest') {
+    S.score[1] = p.s1; S.score[2] = p.s2; updateScoreboard();
+    flashGoal(p.scorer === 1 ? '#00e5ff' : '#ff2d95'); sfx.goal(p.scorer === S.role);
+    S.shake = 10;
+  }
+  if (p.type === 'leave') showDisconnect();
+  if (p.type === 'rematch_req') {
+    if (S.phase === 'gameover') { S.rematchPending = true; $('ov-gameover').classList.add('hidden'); $('ov-rematch').classList.remove('hidden'); }
+  }
+  if (p.type === 'rematch_accept') {
+    if (S.mode === 'host') doRematch();
+    else { $('ov-rematch').classList.add('hidden'); $('ov-gameover').classList.add('hidden'); }
+  }
+  if (p.type === 'rematch_decline') { cleanupToLobby(); }
+}
+function doRematch() {
+  S.score = [0, 0, 0]; S.serveDir = 1; S.rematchRequested = false; S.rematchPending = false;
+  updateScoreboard(); $('ov-gameover').classList.add('hidden'); $('ov-rematch').classList.add('hidden');
+  startCountdown(false); broadcastState();
+}
+
+/* ---------------- Screens / flow ---------------- */
+function show(id) { ['screen-lobby', 'screen-waiting', 'screen-game'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function enterGame() {
+  show('screen-game');
+  $('game-pin-badge').textContent = S.mode === 'solo' ? 'SOLO vs COMPUTER' : `ROOM • ${S.pin}`;
+  $('opp-label').textContent = S.mode === 'solo' ? 'COMPUTER · PINK' : 'OPPONENT · PINK';
+  $('ov-gameover').classList.add('hidden'); $('ov-disconnect').classList.add('hidden'); $('ov-rematch').classList.add('hidden');
+  updateScoreboard();
+  if (!S.raf) { S.lastTs = performance.now(); S.raf = requestAnimationFrame(loop); }
+}
+function cleanupToLobby() {
+  try { sendSys({ type: 'leave' }); } catch (e) {}
+  closeChannel();
+  cancelAnimationFrame(S.raf); S.raf = 0;
+  S.mode = 'lobby'; S.phase = 'idle'; S.pin = null; S.guestPresent = false; S.target = null;
+  S.score = [0, 0, 0]; S.rematchRequested = false; S.rematchPending = false;
+  show('screen-lobby');
+}
+function showDisconnect() {
+  if (S.mode === 'lobby' || S.phase === 'idle') return;
+  $('ov-disconnect').classList.remove('hidden');
+  $('status-line').textContent = 'Opponent disconnected';
+}
+function showGameOver(won) {
+  S.phase = 'gameover';
+  $('ov-gameover').classList.remove('hidden');
+  $('go-title').textContent = won ? 'You Win! 🏆' : 'You Lose 😢';
+  $('go-score').textContent = `${S.score[S.role]} — ${S.score[S.role === 1 ? 2 : 1]}`;
+  $('btn-rematch').classList.remove('hidden'); $('btn-rematch-accept').classList.add('hidden');
+  $('go-rematch-msg').classList.add('hidden');
+  won ? sfx.win() : sfx.lose();
+  if (S.mode === 'host') broadcastState();
+}
+
+/* Create room */
+$('btn-create').onclick = () => {
+  ac();
+  if (!sb) { $('join-err') && 0; alert('Realtime is not available right now. Try Solo mode, or check your connection and reload.'); return; }
+  S.mode = 'host'; S.role = 1; S.pin = genPin(); S.phase = 'idle'; S.score = [0, 0, 0]; S.guestPresent = false;
+  resetPositions(1);
+  $('wait-pin').textContent = S.pin;
+  $('wait-msg').innerHTML = 'Waiting for opponent…<br>Send them the code and this link.';
+  show('screen-waiting');
+  openChannel(S.pin, () => {
+    // collision guard: if someone already in this PIN channel, regenerate
+    setTimeout(() => {
+      if (S.mode !== 'host') return;
+      const members = Object.values(channel.presenceState()).filter(m => m.playerId !== playerId);
+      if (members.length > 0) { S.pin = genPin(); $('wait-pin').textContent = S.pin; openChannel(S.pin, () => {}); }
+    }, 1200);
+  });
+};
+$('btn-cancel-wait').onclick = cleanupToLobby;
+$('btn-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(S.pin); $('btn-copy').textContent = '✅ Copied!'; }
+  catch (e) { prompt('Copy your room code:', S.pin); }
+  setTimeout(() => $('btn-copy').textContent = '📋 Copy Code', 1800);
+};
+$('btn-share').onclick = async () => {
+  const text = `Play Neon Air Hockey with me! Join my room with code ${S.pin}: ${location.href}`;
+  if (navigator.share) { try { await navigator.share({ title: 'Neon Air Hockey', text }); } catch (e) {} }
+  else { try { await navigator.clipboard.writeText(text); $('btn-share').textContent = '✅ Copied invite!'; setTimeout(() => $('btn-share').textContent = '↗ Share', 1800); } catch (e) { prompt('Copy this invite:', text); } }
+};
+
+/* Join room */
+$('btn-join-toggle').onclick = () => { $('join-box').classList.toggle('hidden'); $('pin-input').focus(); };
+$('pin-input').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+$('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join').click(); });
+$('btn-join').onclick = () => {
+  ac();
+  const pin = $('pin-input').value.trim();
+  $('join-err').textContent = '';
+  if (!/^\d{6}$/.test(pin)) { $('join-err').textContent = 'Enter the 6-digit code exactly.'; return; }
+  if (!sb) { $('join-err').textContent = 'Realtime is not available right now — try Solo mode.'; return; }
+  S.mode = 'guest'; S.role = 2; S.pin = pin; S.phase = 'idle'; S.score = [0, 0, 0];
+  resetPositions(-1);
+  $('btn-join').disabled = true; $('btn-join').textContent = 'Joining…';
+  enterGame();
+  $('status-line').textContent = 'Connecting to room ' + pin + '…';
+  openChannel(pin, () => {
+    sendSys({ type: 'join' });
+    joinTimer = setTimeout(() => {
+      if (S.mode === 'guest' && S.phase === 'idle') {
+        $('status-line').textContent = 'No host found for that code.';
+        $('join-err').textContent = 'Couldn’t find a room with that code. Check the code and try again.';
+        cleanupToLobby();
+        $('join-box').classList.remove('hidden');
+      }
+    }, 6000);
+  });
+  // once first state arrives, re-enable button state for next time
+  const iv = setInterval(() => { if (S.mode !== 'guest') { clearInterval(iv); $('btn-join').disabled = false; $('btn-join').textContent = 'Join Game'; } }, 500);
+};
+
+/* Solo */
+document.querySelectorAll('#diff-row button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#diff-row button').forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel'); S.difficulty = b.dataset.diff;
+});
+$('btn-solo').onclick = () => {
+  ac();
+  S.mode = 'solo'; S.role = 1; S.pin = null; S.score = [0, 0, 0]; S.serveDir = 1;
+  resetPositions(1);
+  enterGame();
+  startCountdown(false);
+};
+
+/* Game-over / disconnect buttons */
+$('btn-rematch').onclick = () => {
+  if (S.mode === 'solo') { S.score = [0, 0, 0]; updateScoreboard(); $('ov-gameover').classList.add('hidden'); startCountdown(false); return; }
+  S.rematchRequested = true;
+  $('btn-rematch').classList.add('hidden'); $('go-rematch-msg').classList.remove('hidden');
+  sendSys({ type: 'rematch_req' });
+};
+$('btn-rematch-accept').onclick = () => { sendSys({ type: 'rematch_accept' }); if (S.mode === 'host') doRematch(); else $('ov-gameover').classList.add('hidden'); };
+$('btn-rematch-yes').onclick = () => { sendSys({ type: 'rematch_accept' }); $('ov-rematch').classList.add('hidden'); if (S.mode === 'host') doRematch(); };
+$('btn-rematch-no').onclick = () => { sendSys({ type: 'rematch_decline' }); cleanupToLobby(); };
+$('btn-go-leave').onclick = cleanupToLobby;
+$('btn-leave-top').onclick = cleanupToLobby;
+$('btn-disc-lobby').onclick = cleanupToLobby;
+$('btn-disc-new').onclick = () => { cleanupToLobby(); setTimeout(() => $('btn-create').click(), 50); };
+
+window.addEventListener('beforeunload', () => { try { sendSys({ type: 'leave' }); } catch (e) {} });
+
+/* Boot */
+initSupabase();
+show('screen-lobby');
+</script>
+</body>
+</html>
