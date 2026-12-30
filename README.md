@@ -33,6 +33,15 @@ BAYOWA is a PWA (`manifest.webmanifest` + `sw.js` service-worker app-shell cache
 - **No false disconnects:** the guest's every-frame stream doubles as a heartbeat (a still finger/mouse is never mistaken for leaving), presence "leave" events get a 5-second grace check, watchdogs only fire after 9s of true silence, and play auto-recovers if traffic resumes.
 - The puck can **never get stuck in a corner**: while in play it keeps a minimum speed, motion is sub-stepped (no tunnelling through walls/posts), goal posts are solid round posts, and a watchdog rescues the puck to free ice toward centre play if it is ever pinned (e.g. between a mallet and a wall) for ~0.9s.
 
+## Local Bluetooth mode (nearby) + Online mode
+
+The lobby has a connection selector:
+
+- **🌐 Online (default):** create/join with a 6-digit PIN from anywhere. Signalling rides Supabase Realtime, then gameplay prefers a direct WebRTC peer-to-peer DataChannel (relay fallback).
+- **📶 Bluetooth Local:** for players in the same room. The host **advertises** `BAYOWA-<PIN>` over Bluetooth with the PIN in its manufacturer data; the guest **scans** (Chrome/Edge on Android/Windows) and taps the room — or just enters the code manually. The match then runs over the direct WebRTC link, which on the same Wi-Fi is local, near-instant traffic (the PING badge shows it).
+
+Honest browser limits: Web Bluetooth only lets a browser act as a BLE *scanner/client* — a browser tab cannot be a connectable Bluetooth game peripheral for another browser, and Safari/Firefox/iOS have no Web Bluetooth at all. Bluetooth therefore handles nearby room discovery, while the direct WebRTC link carries gameplay (one internet signalling exchange is still needed when joining). Where advertise/scan is unsupported, manual code entry on the same Wi-Fi gives the same direct performance.
+
 ## Multiplayer & database
 
 - Transport: [Supabase Realtime](https://supabase.com/realtime) Broadcast + Presence (one channel per PIN: `air-hockey-{pin}`).

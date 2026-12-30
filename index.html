@@ -140,6 +140,14 @@
   #btn-update-later { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #dbe4ff; border-radius: 10px; padding: 10px 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
   #btn-update-refresh { background: linear-gradient(135deg, #00e5ff, #2979ff); border: none; color: #02101f; border-radius: 10px; padding: 10px 14px; font-weight: 800; font-family: inherit; cursor: pointer; }
   #btn-update-refresh:disabled { opacity: .6; cursor: wait; }
+  /* Connection mode selector (Online / Bluetooth Local) */
+  .mode-row { display: flex; gap: 8px; margin: 4px 0 6px; }
+  .mode-btn { flex: 1; padding: 12px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #dbe4ff; font-weight: 800; font-family: inherit; cursor: pointer; font-size: 14px; }
+  .mode-btn.sel { background: linear-gradient(135deg, #00e5ff, #2979ff); color: #02101f; border-color: transparent; }
+  #mode-hint { margin: 2px 2px 8px; }
+  .bt-results { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+  .bt-room { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(0,229,255,.45); background: rgba(0,229,255,.10); color: #eafcff; font-size: 15px; font-family: inherit; cursor: pointer; text-align: left; }
+  .bt-room small { color: #7dd8ff; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -156,10 +164,21 @@
         <button class="icon-btn" id="mute-btn" title="Sound on/off">🔊</button>
       </div>
 
+      <div class="mode-row" id="mode-row" role="tablist" aria-label="Connection type">
+        <button type="button" class="mode-btn sel" data-mode="online">🌐 Online</button>
+        <button type="button" class="mode-btn" data-mode="local">📶 Bluetooth Local</button>
+      </div>
+      <p class="hint" id="mode-hint">🌐 Online: create/join with a 6-digit code from anywhere in the world.</p>
+
       <button class="btn btn-primary" id="btn-create">➕ Create Room</button>
       <button class="btn btn-pink" id="btn-join-toggle">🔑 Join Room</button>
 
       <div id="join-box" class="hidden">
+        <div id="bt-scan-box" class="hidden">
+          <button class="btn btn-ghost" id="btn-bt-scan" type="button">🔍 Scan for nearby BAYOWA rooms</button>
+          <div class="bt-results" id="bt-results"></div>
+          <div class="err" id="bt-err"></div>
+        </div>
         <input class="pin-input" id="pin-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6 digit room code" />
         <button class="btn btn-primary" id="btn-join">Join Game</button>
         <div class="err" id="join-err"></div>
@@ -179,6 +198,7 @@
         <summary>How to play</summary>
         <ul>
           <li><b>Create Room</b> → share the 6-digit code. Your friend taps <b>Join Room</b> and enters it.</li>
+          <li><b>Bluetooth Local</b> (same room): host picks <b>Bluetooth Local → Create</b>; guest picks <b>Bluetooth Local → Join → Scan</b> and taps the room (or enters the code). Same Wi-Fi = direct, very low ping.</li>
           <li>Drag your mallet with mouse or finger. You can't cross the center line.</li>
           <li>Your goal is always at the bottom of your screen. First to <b>7</b> wins.</li>
           <li>Swing fast to shoot hard — mallet speed transfers to the puck.</li>
@@ -939,6 +959,8 @@ function openChannel(pin, onReady) {
     });
 }
 function closeChannel() {
+  stopBluetoothAdvertise();
+  stopBluetoothScan();
   closeWebRTC();
   if (channel) { try { channel.untrack(); sb.removeChannel(channel); } catch (e) {} channel = null; }
   clearJoinTimer();
@@ -1023,6 +1045,106 @@ function showGameOver(won) {
   if (S.mode === 'host') broadcastState();
 }
 
+/* ---- Connection mode: Online PIN vs Bluetooth Local (nearby discovery + direct local link) ----
+   Honest browser limits: Web Bluetooth makes a browser a BLE *central* (scanner/client) —
+   a browser tab cannot act as a connectable BLE game peripheral for another browser, and
+   Safari/Firefox/iOS have no Web Bluetooth. So Bluetooth is used for what browsers CAN do:
+   the host *advertises* its room nearby and the guest *scans* and taps it. The match itself
+   then runs over the direct WebRTC DataChannel — on the same Wi-Fi that traffic is local and
+   near-instant. Signalling still needs one internet exchange at join (as in Online mode);
+   if advertise/scan is unsupported, manual PIN entry on the same Wi-Fi gives the same direct link. */
+let connectionMode = 'online';
+let btAdvertisement = null, btScan = null, btScanTimer = null;
+const BAYOWA_BT_COMPANY = 0xBA70;
+function pinToDataView(pin) { return new DataView(new Uint8Array([...String(pin)].map(c => c.charCodeAt(0))).buffer); }
+function pinFromManufacturerData(md) {
+  try {
+    if (!md || !md.get) return null;
+    const dv = md.get(BAYOWA_BT_COMPANY);
+    if (!dv) return null;
+    const txt = new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+    return /^\d{6}$/.test(txt) ? txt : null;
+  } catch (e) { return null; }
+}
+async function startBluetoothAdvertise(pin) {
+  stopBluetoothAdvertise();
+  if (!navigator.bluetooth || typeof navigator.bluetooth.advertise !== 'function') return false;
+  try {
+    btAdvertisement = await navigator.bluetooth.advertise({
+      name: 'BAYOWA-' + pin,
+      manufacturerData: { [BAYOWA_BT_COMPANY]: pinToDataView(pin) },
+    });
+    return true;
+  } catch (e) { return false; }
+}
+function stopBluetoothAdvertise() {
+  try { if (btAdvertisement && btAdvertisement.stop) btAdvertisement.stop(); } catch (e) {}
+  btAdvertisement = null;
+}
+function stopBluetoothScan() {
+  try { if (btScan && btScan.stop) btScan.stop(); } catch (e) {}
+  btScan = null;
+  if (btScanTimer) { clearTimeout(btScanTimer); btScanTimer = null; }
+  const b = $('btn-bt-scan');
+  if (b) { b.disabled = false; b.textContent = '🔍 Scan for nearby BAYOWA rooms'; }
+}
+async function scanBluetoothRooms() {
+  const err = $('bt-err'), results = $('bt-results'), btn = $('btn-bt-scan');
+  err.textContent = ''; results.innerHTML = '';
+  if (!navigator.bluetooth) {
+    err.textContent = 'Bluetooth isn’t available in this browser (iPhone/Safari & Firefox don’t support Web Bluetooth). Enter the 6-digit code manually — on the same Wi-Fi the game still connects directly.';
+    return;
+  }
+  if (typeof navigator.bluetooth.requestLEScan !== 'function') {
+    err.textContent = 'Bluetooth scanning isn’t available in this browser here (needs Chrome/Edge on Android or Windows; it may also require a browser flag). Enter the code manually — same Wi-Fi direct still works.';
+    return;
+  }
+  let scan;
+  try {
+    scan = await navigator.bluetooth.requestLEScan({ filters: [{ namePrefix: 'BAYOWA' }], keepRepeatedDevices: true });
+  } catch (e) {
+    err.textContent = 'Bluetooth scan was blocked or cancelled. Allow Bluetooth/location permissions, or enter the code manually.';
+    return;
+  }
+  btScan = scan;
+  btn.disabled = true; btn.textContent = '🔍 Scanning nearby… tap a room below';
+  const found = new Set();
+  scan.addEventListener('advertisementreceived', ev => {
+    const pin = pinFromManufacturerData(ev.manufacturerData);
+    if (!pin || found.has(pin)) return;
+    found.add(pin);
+    const chip = document.createElement('button');
+    chip.type = 'button'; chip.className = 'bt-room';
+    chip.innerHTML = '📶 BAYOWA room <b>' + pin + '</b><small>Tap to join</small>';
+    chip.onclick = () => { $('pin-input').value = pin; stopBluetoothScan(); $('btn-join').click(); };
+    results.appendChild(chip);
+    err.textContent = '';
+  });
+  btScanTimer = setTimeout(() => {
+    const n = found.size;
+    stopBluetoothScan();
+    if (!n) err.textContent = 'No BAYOWA rooms found nearby yet. Check the host chose Bluetooth Local → Create, keep devices close, then scan again — or enter their code manually.';
+  }, 15000);
+}
+$('btn-bt-scan').onclick = scanBluetoothRooms;
+function setConnectionMode(mode) {
+  connectionMode = mode;
+  document.querySelectorAll('#mode-row .mode-btn').forEach(b => b.classList.toggle('sel', b.dataset.mode === mode));
+  const local = mode === 'local';
+  $('btn-create').textContent = local ? '📶 Create Bluetooth Room' : '➕ Create Room';
+  $('btn-join-toggle').textContent = local ? '📶 Join Nearby Room' : '🔑 Join Room';
+  $('btn-join').textContent = local ? 'Join Local Game' : 'Join Game';
+  $('bt-scan-box').classList.toggle('hidden', !local);
+  $('mode-hint').textContent = local
+    ? '📶 Same-room play: host advertises by Bluetooth, guest scans & taps the room (or enters the code). The match then runs over a direct local link — same Wi-Fi = very fast, low ping.'
+    : '🌐 Online: create/join with a 6-digit code from anywhere in the world.';
+  if (local && !navigator.bluetooth) {
+    $('mode-hint').textContent += ' ⚠️ This browser has no Web Bluetooth, so scanning won’t work here — manual code on the same Wi-Fi still connects directly.';
+  }
+}
+document.querySelectorAll('#mode-row .mode-btn').forEach(b => b.onclick = () => setConnectionMode(b.dataset.mode));
+setConnectionMode('online');
+
 /* Create room */
 $('btn-create').onclick = () => {
   ac();
@@ -1032,12 +1154,20 @@ $('btn-create').onclick = () => {
   $('wait-pin').textContent = S.pin;
   $('wait-msg').innerHTML = 'Waiting for opponent…<br>Send them the code and this link.';
   show('screen-waiting');
+  if (connectionMode === 'local') {
+    startBluetoothAdvertise(S.pin).then(okBt => {
+      if (S.mode !== 'host') return;
+      $('wait-msg').innerHTML = okBt
+        ? 'Waiting for opponent…<br>📶 <b>Bluetooth advertising ON</b> — nearby guest: Join Nearby Room → Scan → tap this room.<br>Or share the code/link.'
+        : 'Waiting for opponent…<br>📶 Bluetooth advertising isn’t available in this browser — share the code/link; on the same Wi-Fi the direct link still connects fast.';
+    });
+  }
   openChannel(S.pin, () => {
     // collision guard: if someone already in this PIN channel, regenerate
     setTimeout(() => {
       if (S.mode !== 'host') return;
       const members = presenceMembers().filter(m => m.playerId !== playerId);
-      if (members.length > 0) { S.pin = genPin(); $('wait-pin').textContent = S.pin; openChannel(S.pin, () => {}); }
+      if (members.length > 0) { S.pin = genPin(); $('wait-pin').textContent = S.pin; if (connectionMode === 'local') startBluetoothAdvertise(S.pin); openChannel(S.pin, () => {}); }
     }, 1200);
   });
 };
@@ -1073,7 +1203,7 @@ $('btn-join').onclick = () => {
     armJoinTimer(10000);
   });
   // once first state arrives, re-enable button state for next time
-  const iv = setInterval(() => { if (S.mode !== 'guest') { clearInterval(iv); $('btn-join').disabled = false; $('btn-join').textContent = 'Join Game'; } }, 500);
+  const iv = setInterval(() => { if (S.mode !== 'guest') { clearInterval(iv); $('btn-join').disabled = false; $('btn-join').textContent = connectionMode === 'local' ? 'Join Local Game' : 'Join Game'; } }, 500);
 };
 
 /* Solo */
