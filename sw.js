@@ -3,8 +3,8 @@
    Fonts + Supabase library (cross-origin): runtime cache, stale-while-revalidate,
    so they are stored on first load and served offline afterwards.
    Realtime (Supabase websockets) is never intercepted. */
-const CACHE = 'bayowa-v11';
-const RUNTIME = 'bayowa-v11-rt';
+const CACHE = 'bayowa-v12';
+const RUNTIME = 'bayowa-v12-rt';
 const ASSETS = [
   './',
   './index.html',
