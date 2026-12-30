@@ -708,8 +708,20 @@ function initSupabase() {
   catch (e) { netStatus(false, 'Could not connect — Solo mode still works'); return false; }
 }
 function genPin() { return String(Math.floor(100000 + Math.random() * 900000)); }
-function sendBroadcast(event, payload) { if (channel) channel.send({ type: 'broadcast', event, payload }); }
-function sendSys(payload) { sendBroadcast('sys', payload); }
+function sendBroadcast(event, payload) {
+  // Prefer the direct peer-to-peer DataChannel (bypasses the far-away relay -> ping collapses);
+  // fall back transparently to Supabase broadcast until/if the direct link is up.
+  // 'state'/'mallet' use the fast unreliable channel; everything else the reliable one.
+  const dc = (event === 'state' || event === 'mallet') ? dcFast : dcRel;
+  if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify({ event, payload })); return; } catch (e) {} }
+  if (channel) channel.send({ type: 'broadcast', event, payload });
+}
+function sendSignal(payload) { if (channel) channel.send({ type: 'broadcast', event: 'sys', payload }); }
+function sendSys(payload) {
+  // WebRTC signalling + leave must always go via Supabase (the DataChannel may not exist yet / is closing).
+  if (payload && typeof payload.type === 'string' && (payload.type.startsWith('rtc-') || payload.type === 'leave')) { sendSignal(payload); return; }
+  sendBroadcast('sys', payload);
+}
 function broadcastState() {
   sendBroadcast('state', {
     puck: { x: S.puck.x, y: S.puck.y, vx: S.puck.vx, vy: S.puck.vy },
@@ -754,6 +766,7 @@ function handleGuestJoined(guestId) {
   if (!firstJoin) return; // duplicate signal (presence + sys) for the same guest
   sfx.join();
   enterGame(); // CRITICAL: take the host off the waiting screen AND start the RAF loop (physics/countdown/state broadcasts)
+  hostStartWebRTC(); // direct peer-to-peer link; Supabase relay carries traffic until it opens (and forever if NAT blocks it)
   $('status-line').textContent = 'Opponent joined — get ready!';
   setTimeout(() => { if (S.mode === 'host' && S.phase === 'idle') { startCountdown(false); broadcastState(); } }, 700);
 }
@@ -770,43 +783,118 @@ function armJoinTimer(ms) {
 }
 function clearJoinTimer() { if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; } }
 
+/* ---- Shared receivers: identical whether a message arrives via Supabase relay or WebRTC ---- */
+function handleMallet(payload) {
+  if (S.mode !== 'host' || !payload) return;
+  const m = S.m[payload.player]; if (!m) return;
+  // Advance by ~half the measured ping: react to where the guest mallet is NOW.
+  const ahead = Math.min(0.12, (S.pingMs || 80) / 2000);
+  m.vx = payload.vx || 0; m.vy = payload.vy || 0;
+  m.x = payload.x + m.vx * ahead; m.y = payload.y + m.vy * ahead;
+  clampMallet(m, payload.player);
+  S.lastGuestMalletAt = performance.now();
+  clearDisconnectCheck();
+  hideDisconnectIfVisible();
+}
+function handleState(payload) {
+  if (S.mode !== 'guest' || !payload) return;
+  S.lastStateAt = performance.now();
+  clearJoinTimer();
+  clearDisconnectCheck();
+  hideDisconnectIfVisible();
+  S.target = { puck: payload.puck, m: [null, payload.m1, payload.m2] };
+  S.score[1] = payload.s1; S.score[2] = payload.s2; updateScoreboard();
+  if (payload.phase !== S.phase) {
+    S.phase = payload.phase;
+    if (S.phase === 'countdown') { $('ov-countdown').classList.remove('hidden'); $('count-num').textContent = '3'; }
+    if (S.phase === 'playing') $('ov-countdown').classList.add('hidden');
+    if (S.phase === 'gameover') showGameOver(S.score[S.role] > S.score[S.role === 1 ? 2 : 1]);
+  }
+  // snap puck on serve/reset
+  if (Math.hypot(payload.puck.x - S.puck.x, payload.puck.y - S.puck.y) > 120) { S.puck.x = payload.puck.x; S.puck.y = payload.puck.y; }
+}
+function routeBroadcast(event, payload) {
+  if (event === 'mallet') handleMallet(payload);
+  else if (event === 'state') handleState(payload);
+  else if (event === 'sys') onSys(payload);
+}
+
+/* ---- WebRTC peer-to-peer transport (the ping killer) ----
+   Supabase Realtime relays via a distant node (measured >300ms). Once the two
+   browsers connect directly, ping is just the real distance between them
+   (often <50ms). Signalling (offer/answer/ICE) rides Supabase broadcasts;
+   game traffic then flows over DataChannels. If NAT blocks direct connection,
+   nothing breaks: sendBroadcast simply keeps using the Supabase relay. */
+let pc = null, dcFast = null, dcRel = null;
+const pendingIce = [];
+const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+function attachDc(dc) {
+  if (!dc) return;
+  dc.onmessage = ev => { try { const msg = JSON.parse(ev.data); routeBroadcast(msg.event, msg.payload); } catch (e) {} };
+  dc.onclose = () => { /* Supabase fallback continues automatically */ };
+}
+function wirePc() {
+  pc.onicecandidate = ev => { if (ev.candidate) sendSignal({ type: 'rtc-ice', from: playerId, candidate: ev.candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => {
+    if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) { dcFast = null; dcRel = null; }
+  };
+  pc.ondatachannel = ev => {
+    attachDc(ev.channel);
+    if (ev.channel.label === 'game') dcFast = ev.channel; else dcRel = ev.channel;
+  };
+}
+async function hostStartWebRTC() {
+  if (pc || !window.RTCPeerConnection) return;
+  try {
+    pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    wirePc();
+    dcFast = pc.createDataChannel('game', { ordered: false, maxRetransmits: 0 });
+    dcRel = pc.createDataChannel('sys');
+    attachDc(dcFast); attachDc(dcRel);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    sendSignal({ type: 'rtc-offer', from: playerId, sdp: pc.localDescription.sdp });
+  } catch (e) { pc = null; dcFast = null; dcRel = null; }
+}
+async function guestHandleOffer(p) {
+  if (!window.RTCPeerConnection) return;
+  if (pc && pc.currentRemoteDescription) return; // already answered this offer
+  try {
+    if (!pc) { pc = new RTCPeerConnection({ iceServers: ICE_SERVERS }); wirePc(); }
+    await pc.setRemoteDescription({ type: 'offer', sdp: p.sdp });
+    for (const c of pendingIce) { try { await pc.addIceCandidate(c); } catch (e) {} }
+    pendingIce.length = 0;
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    sendSignal({ type: 'rtc-answer', from: playerId, sdp: pc.localDescription.sdp });
+  } catch (e) {}
+}
+async function hostHandleAnswer(p) {
+  if (!pc || pc.signalingState !== 'have-local-offer') return;
+  try { await pc.setRemoteDescription({ type: 'answer', sdp: p.sdp }); } catch (e) {}
+}
+async function handleIce(p) {
+  if (!p || !p.candidate) return;
+  if (!pc) { pendingIce.push(p.candidate); return; } // arrived before offer processed: buffer + flush in guestHandleOffer
+  try { await pc.addIceCandidate(p.candidate); } catch (e) {}
+}
+function closeWebRTC() {
+  try { if (dcFast) dcFast.close(); } catch (e) {}
+  try { if (dcRel) dcRel.close(); } catch (e) {}
+  try { if (pc) pc.close(); } catch (e) {}
+  pc = null; dcFast = null; dcRel = null; pendingIce.length = 0;
+}
+
 function openChannel(pin, onReady) {
   closeChannel();
   channel = sb.channel(`air-hockey-${pin}`, {
     config: { broadcast: { self: false }, presence: { key: playerId } },
   });
   channel
-    .on('broadcast', { event: 'mallet' }, ({ payload }) => {
-      if (S.mode !== 'host' || !payload) return;
-      const m = S.m[payload.player]; if (!m) return;
-      // Advance by ~half the measured ping: react to where the guest mallet is NOW.
-      const ahead = Math.min(0.12, (S.pingMs || 80) / 2000);
-      m.vx = payload.vx || 0; m.vy = payload.vy || 0;
-      m.x = payload.x + m.vx * ahead; m.y = payload.y + m.vy * ahead;
-      clampMallet(m, payload.player);
-      S.lastGuestMalletAt = performance.now();
-      clearDisconnectCheck();
-      hideDisconnectIfVisible();
-    })
-    .on('broadcast', { event: 'state' }, ({ payload }) => {
-      if (S.mode !== 'guest' || !payload) return;
-      S.lastStateAt = performance.now();
-      clearJoinTimer();
-      clearDisconnectCheck();
-      hideDisconnectIfVisible();
-      S.target = { puck: payload.puck, m: [null, payload.m1, payload.m2] };
-      S.score[1] = payload.s1; S.score[2] = payload.s2; updateScoreboard();
-      if (payload.phase !== S.phase) {
-        S.phase = payload.phase;
-        if (S.phase === 'countdown') { $('ov-countdown').classList.remove('hidden'); $('count-num').textContent = '3'; }
-        if (S.phase === 'playing') $('ov-countdown').classList.add('hidden');
-        if (S.phase === 'gameover') showGameOver(S.score[S.role] > S.score[S.role === 1 ? 2 : 1]);
-      }
-      // snap puck on serve/reset
-      if (Math.hypot(payload.puck.x - S.puck.x, payload.puck.y - S.puck.y) > 120) { S.puck.x = payload.puck.x; S.puck.y = payload.puck.y; }
-    })
-    .on('broadcast', { event: 'sys' }, ({ payload }) => onSys(payload))
-    .on('presence', { event: 'sync' }, () => {
+    .on('broadcast', { event: 'mallet' }, ({ payload }) => routeBroadcast('mallet', payload))
+    .on('broadcast', { event: 'state' }, ({ payload }) => routeBroadcast('state', payload))
+    .on('broadcast', { event: 'sys' }, ({ payload }) => routeBroadcast('sys', payload))
+.on('presence', { event: 'sync' }, () => {
       if (S.mode === 'guest') { if (presenceMembers().length > 1) clearDisconnectCheck(); return; }
       if (S.mode !== 'host') return;
       const guest = presenceMembers().find(m => m.role === 2);
@@ -827,11 +915,15 @@ function openChannel(pin, onReady) {
     });
 }
 function closeChannel() {
+  closeWebRTC();
   if (channel) { try { channel.untrack(); sb.removeChannel(channel); } catch (e) {} channel = null; }
   clearJoinTimer();
 }
 function onSys(p) {
   if (!p) return;
+  if (p.type === 'rtc-offer' && S.mode === 'guest') { guestHandleOffer(p); return; }
+  if (p.type === 'rtc-answer' && S.mode === 'host') { hostHandleAnswer(p); return; }
+  if (p.type === 'rtc-ice') { handleIce(p); return; }
   if (p.type === 'ping') { sendSys({ type: 'pong', from: p.from, t: p.t }); return; }
   if (p.type === 'pong' && p.from === S.role) {
     const ms = Math.max(0, Math.round(performance.now() - p.t));
