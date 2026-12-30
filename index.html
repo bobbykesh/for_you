@@ -308,7 +308,7 @@ const S = {
   serveDir: 1,             // +1 toward bottom(P1), -1 toward top(P2)
   phaseT: 0, countVal: 4,
   lastStateAt: 0, lastGuestMalletAt: 0,
-  guestPresent: false, rematchRequested: false, rematchPending: false,
+  guestPresent: false, guestId: null, rematchRequested: false, rematchPending: false,
   difficulty: 'normal',
   shake: 0, sparks: [], trail: [],
   raf: 0, lastTs: 0, lastBroadcast: 0, lastMalletSend: 0,
@@ -699,6 +699,37 @@ function broadcastState() {
   });
 }
 
+function presenceMembers() {
+  if (!channel) return [];
+  // Supabase presenceState() is { key: [metadata, ...] } — flatten the per-key arrays.
+  return Object.values(channel.presenceState()).flat().filter(Boolean);
+}
+function handleGuestJoined(guestId) {
+  if (S.mode !== 'host' || S.phase !== 'idle') return;
+  if (S.guestPresent && guestId && S.guestId && guestId !== S.guestId) return; // different second guest
+  const firstJoin = !S.guestPresent;
+  S.guestPresent = true;
+  if (guestId) S.guestId = guestId;
+  S.lastGuestMalletAt = performance.now();
+  if (!firstJoin) return; // duplicate signal (presence + sys) for the same guest
+  sfx.join();
+  enterGame(); // CRITICAL: take the host off the waiting screen AND start the RAF loop (physics/countdown/state broadcasts)
+  $('status-line').textContent = 'Opponent joined — get ready!';
+  setTimeout(() => { if (S.mode === 'host' && S.phase === 'idle') { startCountdown(false); broadcastState(); } }, 700);
+}
+function armJoinTimer(ms) {
+  if (joinTimer) clearTimeout(joinTimer);
+  joinTimer = setTimeout(() => {
+    if (S.mode === 'guest' && S.phase === 'idle') {
+      $('status-line').textContent = 'No host found for that code.';
+      $('join-err').textContent = 'Couldn’t find a room with that code. Check the code and try again.';
+      cleanupToLobby();
+      $('join-box').classList.remove('hidden');
+    }
+  }, ms);
+}
+function clearJoinTimer() { if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; } }
+
 function openChannel(pin, onReady) {
   closeChannel();
   channel = sb.channel(`air-hockey-${pin}`, {
@@ -715,6 +746,7 @@ function openChannel(pin, onReady) {
     .on('broadcast', { event: 'state' }, ({ payload }) => {
       if (S.mode !== 'guest' || !payload) return;
       S.lastStateAt = performance.now();
+      clearJoinTimer();
       S.target = { puck: payload.puck, m: [null, payload.m1, payload.m2] };
       S.score[1] = payload.s1; S.score[2] = payload.s2; updateScoreboard();
       if (payload.phase !== S.phase) {
@@ -728,15 +760,9 @@ function openChannel(pin, onReady) {
     })
     .on('broadcast', { event: 'sys' }, ({ payload }) => onSys(payload))
     .on('presence', { event: 'sync' }, () => {
-      const members = Object.values(channel.presenceState());
-      if (S.mode === 'host') {
-        const guest = members.some(m => m.role === 2);
-        if (guest && !S.guestPresent) {
-          S.guestPresent = true; S.lastGuestMalletAt = performance.now();
-          sfx.join(); $('wait-msg').innerHTML = 'Opponent joined! Starting… 🎉';
-          setTimeout(() => { if (S.mode === 'host' && S.phase === 'idle') { startCountdown(false); broadcastState(); } }, 900);
-        }
-      }
+      if (S.mode !== 'host') return;
+      const guest = presenceMembers().find(m => m.role === 2);
+      if (guest) handleGuestJoined(guest.playerId);
     })
     .on('presence', { event: 'leave' }, ({ key }) => {
       if (key === playerId) return;
@@ -754,20 +780,21 @@ function openChannel(pin, onReady) {
 }
 function closeChannel() {
   if (channel) { try { channel.untrack(); sb.removeChannel(channel); } catch (e) {} channel = null; }
-  if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
+  clearJoinTimer();
 }
 function onSys(p) {
   if (!p) return;
   if (p.type === 'join' && S.mode === 'host') {
-    if (S.guestPresent || S.phase !== 'idle') { sendSys({ type: 'reject', reason: S.phase !== 'idle' ? 'started' : 'full' }); return; }
-    // presence sync will trigger countdown; nudge state too
+    const sameGuest = p.playerId && S.guestId && p.playerId === S.guestId;
+    if ((S.guestPresent && !sameGuest) || S.phase !== 'idle') { sendSys({ type: 'reject', reason: S.phase !== 'idle' ? 'started' : 'full' }); return; }
+    handleGuestJoined(p.playerId); // host: enter game screen, start loop, countdown, broadcast state
     sendSys({ type: 'welcome' });
   }
   if (p.type === 'reject' && S.mode === 'guest') {
     $('join-err').textContent = p.reason === 'full' ? 'That room is already full (2 players).' : 'That game has already started.';
     cleanupToLobby();
   }
-  if (p.type === 'welcome' && S.mode === 'guest') { /* host acknowledged; state follows */ }
+  if (p.type === 'welcome' && S.mode === 'guest') { $('status-line').textContent = 'Connected! Host is starting the game…'; armJoinTimer(10000); }
   if (p.type === 'goal' && S.mode === 'guest') {
     S.score[1] = p.s1; S.score[2] = p.s2; updateScoreboard();
     flashGoal(p.scorer === 1 ? '#00e5ff' : '#ff2d95'); sfx.goal(p.scorer === S.role);
@@ -803,7 +830,7 @@ function cleanupToLobby() {
   try { sendSys({ type: 'leave' }); } catch (e) {}
   closeChannel();
   cancelAnimationFrame(S.raf); S.raf = 0;
-  S.mode = 'lobby'; S.phase = 'idle'; S.pin = null; S.guestPresent = false; S.target = null;
+  S.mode = 'lobby'; S.phase = 'idle'; S.pin = null; S.guestPresent = false; S.guestId = null; S.target = null;
   S.score = [0, 0, 0]; S.rematchRequested = false; S.rematchPending = false;
   show('screen-lobby');
 }
@@ -827,7 +854,7 @@ function showGameOver(won) {
 $('btn-create').onclick = () => {
   ac();
   if (!sb) { $('join-err') && 0; alert('Realtime is not available right now. Try Solo mode, or check your connection and reload.'); return; }
-  S.mode = 'host'; S.role = 1; S.pin = genPin(); S.phase = 'idle'; S.score = [0, 0, 0]; S.guestPresent = false;
+  S.mode = 'host'; S.role = 1; S.pin = genPin(); S.phase = 'idle'; S.score = [0, 0, 0]; S.guestPresent = false; S.guestId = null;
   resetPositions(1);
   $('wait-pin').textContent = S.pin;
   $('wait-msg').innerHTML = 'Waiting for opponent…<br>Send them the code and this link.';
@@ -836,7 +863,7 @@ $('btn-create').onclick = () => {
     // collision guard: if someone already in this PIN channel, regenerate
     setTimeout(() => {
       if (S.mode !== 'host') return;
-      const members = Object.values(channel.presenceState()).filter(m => m.playerId !== playerId);
+      const members = presenceMembers().filter(m => m.playerId !== playerId);
       if (members.length > 0) { S.pin = genPin(); $('wait-pin').textContent = S.pin; openChannel(S.pin, () => {}); }
     }, 1200);
   });
@@ -848,7 +875,7 @@ $('btn-copy').onclick = async () => {
   setTimeout(() => $('btn-copy').textContent = '📋 Copy Code', 1800);
 };
 $('btn-share').onclick = async () => {
-  const text = `Play Neon Air Hockey with me! Join my room with code ${S.pin}: ${location.href}`;
+  const text = `Play BAYOWA (Neon Air Hockey) with me! Join my room with code ${S.pin}: ${location.href}`;
   if (navigator.share) { try { await navigator.share({ title: 'Neon Air Hockey', text }); } catch (e) {} }
   else { try { await navigator.clipboard.writeText(text); $('btn-share').textContent = '✅ Copied invite!'; setTimeout(() => $('btn-share').textContent = '↗ Share', 1800); } catch (e) { prompt('Copy this invite:', text); } }
 };
@@ -869,15 +896,8 @@ $('btn-join').onclick = () => {
   enterGame();
   $('status-line').textContent = 'Connecting to room ' + pin + '…';
   openChannel(pin, () => {
-    sendSys({ type: 'join' });
-    joinTimer = setTimeout(() => {
-      if (S.mode === 'guest' && S.phase === 'idle') {
-        $('status-line').textContent = 'No host found for that code.';
-        $('join-err').textContent = 'Couldn’t find a room with that code. Check the code and try again.';
-        cleanupToLobby();
-        $('join-box').classList.remove('hidden');
-      }
-    }, 6000);
+    sendSys({ type: 'join', playerId });
+    armJoinTimer(10000);
   });
   // once first state arrives, re-enable button state for next time
   const iv = setInterval(() => { if (S.mode !== 'guest') { clearInterval(iv); $('btn-join').disabled = false; $('btn-join').textContent = 'Join Game'; } }, 500);
