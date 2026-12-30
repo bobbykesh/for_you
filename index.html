@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Neon Air Hockey — PIN Rooms</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>BAYOWA — Neon Air Hockey</title>
+<meta name="description" content="BAYOWA — Neon Air Hockey with private 6-digit PIN rooms. First to 7 wins." />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="theme-color" content="#05060f" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="BAYOWA" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -69,7 +78,7 @@
   .dot.on { background: #2ee6a8; box-shadow: 0 0 8px #2ee6a8; }
   .dot.off { background: #ff5c5c; box-shadow: 0 0 8px #ff5c5c; }
   .big-pin {
-    font-family: 'Orbitron', monospace; font-size: 52px; font-weight: 900; letter-spacing: 10px;
+    font-family: 'Orbitron', monospace; font-size: clamp(38px, 11vw, 52px); font-weight: 900; letter-spacing: 10px;
     text-align: center; color: #00e5ff; text-shadow: 0 0 24px rgba(0,229,255,.6); margin: 14px 0;
   }
   .spinner { width: 34px; height: 34px; margin: 10px auto; border-radius: 50%; border: 4px solid rgba(255,255,255,.12); border-top-color: #00e5ff; animation: spin 1s linear infinite; }
@@ -81,14 +90,14 @@
   .scorebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 2px 10px; }
   .score-box { flex: 1; text-align: center; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
   .score-box .who { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .85; }
-  .score-box .num { font-family: 'Orbitron', sans-serif; font-size: 30px; font-weight: 900; line-height: 1.1; }
+  .score-box .num { font-family: 'Orbitron', sans-serif; font-size: 25px; font-weight: 900; line-height: 1.05; }
   .score-box.you { border-color: rgba(0,229,255,.5); } .score-box.you .num { color: #00e5ff; text-shadow: 0 0 14px rgba(0,229,255,.7); }
   .score-box.opp { border-color: rgba(255,45,149,.5); } .score-box.opp .num { color: #ff2d95; text-shadow: 0 0 14px rgba(255,45,149,.7); }
   .vs { font-family: 'Orbitron', sans-serif; font-weight: 900; color: #8b94b8; font-size: 13px; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .topbar .pin-badge { font-family: 'Orbitron', monospace; font-size: 13px; color: #9aa3c7; }
   .icon-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: #fff; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
-  .canvas-holder { position: relative; width: min(94vw, 430px); margin: 0 auto; }
+  .canvas-holder { position: relative; width: min(94vw, 430px, calc((100dvh - 178px) * 0.625)); margin: 0 auto; } /* height-fit so BOTH goals always stay on screen */
   canvas {
     display: block; width: 100%; height: auto; border-radius: 18px;
     touch-action: none; user-select: none; -webkit-user-select: none;
@@ -115,6 +124,12 @@
   .diff-row button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: #dbe4ff; font-weight: 700; cursor: pointer; font-family: inherit; }
   .diff-row button.sel { background: linear-gradient(135deg, #00e5ff, #2979ff); color: #02101f; border-color: transparent; }
   .back-link { display: block; text-align: center; margin-top: 14px; color: #8b94b8; font-size: 13px; text-decoration: none; }
+  .install-hint { text-align: center; margin: 4px 2px 0; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #screen-game .canvas-holder { width: calc((100dvh - 116px) * 0.625); }
+    .status-line { display: none; }
+    .score-box .num { font-size: 19px; }
+  }
 </style>
 </head>
 <body>
@@ -122,8 +137,8 @@
 
   <!-- LOBBY -->
   <section id="screen-lobby">
-    <h1 class="logo">NEON AIR<br>HOCKEY</h1>
-    <p class="sub">Private PIN rooms · First to 7 wins · Play from anywhere</p>
+    <h1 class="logo">BAYOWA</h1>
+    <p class="sub">🏒 Neon Air Hockey · Private PIN rooms · First to 7 wins</p>
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -147,6 +162,8 @@
         <button data-diff="hard">Hard</button>
       </div>
       <button class="btn btn-ghost" id="btn-solo">🤖 Play vs Computer</button>
+      <button class="btn btn-primary hidden" id="btn-install">📲 Install BAYOWA app</button>
+      <p class="hint install-hint hidden" id="install-hint">To install: open your browser menu (or Share) → <b>Add to Home Screen</b>, then tap the BAYOWA icon.</p>
 
       <details class="howto">
         <summary>How to play</summary>
@@ -155,6 +172,8 @@
           <li>Drag your mallet with mouse or finger. You can't cross the center line.</li>
           <li>Your goal is always at the bottom of your screen. First to <b>7</b> wins.</li>
           <li>Swing fast to shoot hard — mallet speed transfers to the puck.</li>
+          <li>Both goals always stay on screen: cyan at the bottom is <b>yours</b>, pink at the top is your opponent's. The puck can never get stuck — it always keeps moving.</li>
+          <li>Tap <b>Install BAYOWA app</b> to add BAYOWA to your home screen like a normal app.</li>
         </ul>
       </details>
     </div>
@@ -239,9 +258,10 @@ const SB_KEY = new URLSearchParams(location.search).get('sb_key') || localStorag
 /* Table (logical units, host view: P1 bottom / P2 top) */
 const W = 400, H = 640;
 const PUCK_R = 14, MALLET_R = 26, GOAL_W = 170, WIN_SCORE = 7;
-const FRICTION = 0.35;          // velocity retained per second factor base
 const WALL_REST = 0.86, MALLET_REST = 0.92;
 const MAX_PUCK_SPEED = 1400;
+const MIN_PUCK_SPEED = 175;     // while in play the puck never crawls to a stop (no dead/corner-stuck puck)
+const GOAL_DEPTH = 16, POST_R = 7;
 
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
@@ -293,6 +313,7 @@ const S = {
   shake: 0, sparks: [], trail: [],
   raf: 0, lastTs: 0, lastBroadcast: 0, lastMalletSend: 0,
   myMalletTarget: null, pointerDown: false,
+  stuckT: 0, stuckAnchor: { x: W/2, y: H/2 },
 };
 const DIFF = { easy: { speed: 400, err: 26 }, normal: { speed: 580, err: 12 }, hard: { speed: 820, err: 4 } };
 
@@ -300,7 +321,7 @@ function resetPositions(serveDir) {
   S.puck = { x: W/2, y: H/2, vx: 0, vy: 0 };
   S.m[1] = { x: W/2, y: H - 90, vx: 0, vy: 0 };
   S.m[2] = { x: W/2, y: 90, vx: 0, vy: 0 };
-  S.serveDir = serveDir; S.trail = [];
+  S.serveDir = serveDir; S.trail = []; S.stuckT = 0; S.stuckAnchor = { x: W/2, y: H/2 };
 }
 function startCountdown(short) {
   S.phase = 'countdown'; S.phaseT = 0; S.countVal = short ? 2 : 4;
@@ -337,34 +358,114 @@ function collideMallet(m) {
       p.vx += m.vx * 0.25; p.vy += m.vy * 0.25; // extra swipe power
       const sp = Math.hypot(p.vx, p.vy);
       if (sp > MAX_PUCK_SPEED) { p.vx *= MAX_PUCK_SPEED / sp; p.vy *= MAX_PUCK_SPEED / sp; }
+      ensureMinSpeed(p);
       const impact = Math.min(1, Math.abs(vn) / 900);
       if (impact > 0.12) { sfx.hit(impact); spawnSparks(p.x, p.y, impact); if (impact > 0.55) S.shake = Math.min(10, impact * 10); }
     }
   }
 }
+/* ---- Anti-stuck guarantees ---------------------------------------------
+   1) In play the puck always keeps at least MIN_PUCK_SPEED, so it can
+      never die and sit in a corner (real air-hockey pucks keep sliding).
+   2) Motion is sub-stepped (<=9px per step) so a fast puck cannot tunnel
+      through walls, goal posts or corners.
+   3) Goal posts are solid round posts: the puck bounces off them instead
+      of wedging on the post edge / in the corner pocket beside the goal.
+   4) Positional watchdog: if the puck barely moves for ~0.9s (e.g. pinned
+      between a mallet and a wall), it is rescued to the nearest free spot
+      toward centre play, clear of both mallets. */
+function ensureMinSpeed(p) {
+  let sp = Math.hypot(p.vx, p.vy);
+  if (sp >= MIN_PUCK_SPEED) return;
+  if (sp < 0.001) { // dead puck: shoot it toward centre play
+    const dx = W/2 - p.x, dy = H/2 - p.y, d = Math.hypot(dx, dy) || 1;
+    p.vx = dx / d * MIN_PUCK_SPEED; p.vy = dy / d * MIN_PUCK_SPEED; return;
+  }
+  p.vx *= MIN_PUCK_SPEED / sp; p.vy *= MIN_PUCK_SPEED / sp;
+  if (Math.abs(p.vy) < 70) { // avoid an endless flat sideways slide along a wall
+    const dir = p.y < H/2 ? 1 : -1;
+    p.vy = dir * 70;
+    p.vx = (p.vx < 0 ? -1 : 1) * Math.sqrt(Math.max(1, MIN_PUCK_SPEED * MIN_PUCK_SPEED - 70 * 70));
+  }
+}
+function collidePost(px, py) {
+  const p = S.puck;
+  let dx = p.x - px, dy = p.y - py, d = Math.hypot(dx, dy), min = PUCK_R + POST_R;
+  if (d === 0) { dx = 0; dy = 1; d = 1; }
+  if (d < min) {
+    const nx = dx / d, ny = dy / d;
+    p.x = px + nx * min; p.y = py + ny * min;
+    const vn = p.vx * nx + p.vy * ny;
+    if (vn < 0) { p.vx -= (1 + WALL_REST) * vn * nx; p.vy -= (1 + WALL_REST) * vn * ny; ensureMinSpeed(p); sfx.wall(); }
+  }
+}
+function clampPuck(p) {
+  p.x = Math.max(PUCK_R, Math.min(W - PUCK_R, p.x));
+  const inGoalX = p.x > W/2 - GOAL_W/2 && p.x < W/2 + GOAL_W/2;
+  if (!inGoalX) p.y = Math.max(PUCK_R, Math.min(H - PUCK_R, p.y));
+  else p.y = Math.max(-PUCK_R, Math.min(H + PUCK_R, p.y));
+}
+function stepPhysicsOnce(dt) {
+  const p = S.puck;
+  const f = Math.pow(0.72, dt); p.vx *= f; p.vy *= f;   // gentle friction, floored by ensureMinSpeed
+  ensureMinSpeed(p);
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.x < PUCK_R) { p.x = PUCK_R; p.vx = Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  if (p.x > W - PUCK_R) { p.x = W - PUCK_R; p.vx = -Math.abs(p.vx) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  const gx0 = W/2 - GOAL_W/2, gx1 = W/2 + GOAL_W/2;
+  const inGoalX = p.x > gx0 && p.x < gx1;
+  if (p.y < PUCK_R) {
+    if (inGoalX && p.y < -PUCK_R * 0.4) { onGoal(1); return; }
+    if (!inGoalX) { p.y = PUCK_R; p.vy = Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  }
+  if (p.y > H - PUCK_R) {
+    if (inGoalX && p.y > H + PUCK_R * 0.4) { onGoal(2); return; }
+    if (!inGoalX) { p.y = H - PUCK_R; p.vy = -Math.abs(p.vy) * WALL_REST; ensureMinSpeed(p); sfx.wall(); }
+  }
+  collidePost(gx0, GOAL_DEPTH/2); collidePost(gx1, GOAL_DEPTH/2);
+  collidePost(gx0, H - GOAL_DEPTH/2); collidePost(gx1, H - GOAL_DEPTH/2);
+  collideMallet(S.m[1]); collideMallet(S.m[2]);
+  clampPuck(p);
+}
+function rescuePuck(p) {
+  // Guarantee escape even if a mallet is pinning the puck in a corner:
+  // relocate to the nearest candidate spot toward centre that is at least
+  // a mallet-width clear of BOTH mallets and clear of every wall.
+  let dx = W/2 - p.x, dy = H/2 - p.y, d = Math.hypot(dx, dy);
+  if (d < 12) { dx = 0; dy = S.serveDir || 1; d = 1; }
+  const ux = dx / d, uy = dy / d;
+  const cands = [];
+  [70, 115, 165, 225, 300].forEach(dist => cands.push({ x: p.x + ux*dist, y: p.y + uy*dist }));
+  cands.push({ x: W/2, y: H/2 }, { x: W/2, y: H/2 - 90 }, { x: W/2, y: H/2 + 90 },
+             { x: p.x + ux*150 + uy*90, y: p.y + uy*150 - ux*90 },
+             { x: p.x + ux*150 - uy*90, y: p.y + uy*150 + ux*90 });
+  let spot = null;
+  for (const c of cands) {
+    c.x = Math.max(PUCK_R + 6, Math.min(W - PUCK_R - 6, c.x));
+    c.y = Math.max(PUCK_R + 6, Math.min(H - PUCK_R - 6, c.y));
+    if ([S.m[1], S.m[2]].every(m => !m || Math.hypot(c.x - m.x, c.y - m.y) >= PUCK_R + MALLET_R + 8)) { spot = c; break; }
+  }
+  if (!spot) spot = { x: W/2, y: H/2 };
+  p.x = spot.x; p.y = spot.y;
+  let vx = W/2 - p.x, vy = H/2 - p.y, vd = Math.hypot(vx, vy);
+  if (vd < 12) { vx = 0; vy = S.serveDir || 1; vd = 1; }
+  p.vx = vx / vd * 340; p.vy = vy / vd * 340;
+  spawnSparks(p.x, p.y, 0.8); sfx.hit(0.5);
+  S.stuckT = 0; S.stuckAnchor = { x: p.x, y: p.y };
+}
 function physicsStep(dt) {
   const p = S.puck;
-  // friction (frame-rate independent)
-  const f = Math.pow(0.55, dt); p.vx *= f; p.vy *= f;
-  if (Math.hypot(p.vx, p.vy) < 6) { p.vx = 0; p.vy = 0; }
-  p.x += p.vx * dt; p.y += p.vy * dt;
-
-  // side walls
-  if (p.x < PUCK_R) { p.x = PUCK_R; p.vx = Math.abs(p.vx) * WALL_REST; sfx.wall(); }
-  if (p.x > W - PUCK_R) { p.x = W - PUCK_R; p.vx = -Math.abs(p.vx) * WALL_REST; sfx.wall(); }
-
-  const inGoalX = p.x > W/2 - GOAL_W/2 && p.x < W/2 + GOAL_W/2;
-  // top end (P2 goal) — P1 scores
-  if (p.y < PUCK_R) {
-    if (inGoalX && p.y < -PUCK_R * 0.4) return onGoal(1);
-    if (!inGoalX) { p.y = PUCK_R; p.vy = Math.abs(p.vy) * WALL_REST; sfx.wall(); }
+  if (!S.stuckAnchor) S.stuckAnchor = { x: p.x, y: p.y };
+  const sp = Math.hypot(p.vx, p.vy);
+  const steps = Math.max(1, Math.min(6, Math.ceil(sp * dt / 9)));
+  const sdt = dt / steps;
+  for (let i = 0; i < steps; i++) { stepPhysicsOnce(sdt); if (S.phase !== 'playing') return; }
+  // Positional watchdog: barely moved for ~0.9s -> nudge back into play toward centre.
+  if (Math.hypot(p.x - S.stuckAnchor.x, p.y - S.stuckAnchor.y) > 26) { S.stuckAnchor = { x: p.x, y: p.y }; S.stuckT = 0; }
+  else {
+    S.stuckT += dt;
+    if (S.stuckT > 0.9) rescuePuck(p);
   }
-  // bottom end (P1 goal) — P2 scores
-  if (p.y > H - PUCK_R) {
-    if (inGoalX && p.y > H + PUCK_R * 0.4) return onGoal(2);
-    if (!inGoalX) { p.y = H - PUCK_R; p.vy = -Math.abs(p.vy) * WALL_REST; sfx.wall(); }
-  }
-  collideMallet(S.m[1]); collideMallet(S.m[2]);
 }
 function onGoal(scorer) {
   S.score[scorer]++;
@@ -425,14 +526,39 @@ function drawTable() {
   ctx.beginPath(); ctx.arc(W/2, H/2, 62, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.5)';
   [[W/2, H/2], [90, H/4], [W-90, H/4], [90, 3*H/4], [W-90, 3*H/4]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); });
-  // goals (screen: bottom cyan = yours, top pink = opp)
-  drawGoal(0, '#ff2d95'); drawGoal(H, '#00e5ff');
-  // border glow
+  // border glow (goals drawn afterwards so both mouths sit visibly on top of it)
   ctx.strokeStyle = 'rgba(124,140,255,0.5)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, W - 4, H - 4);
+  // goals (screen: bottom cyan = yours, top pink = opp) — always fully on-screen
+  drawGoal(0, '#ff2d95', 'OPPONENT GOAL');
+  drawGoal(H, '#00e5ff', 'YOUR GOAL');
 }
-function drawGoal(y, color) {
-  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 18;
-  ctx.fillStyle = color; ctx.fillRect(W/2 - GOAL_W/2, y === 0 ? 0 : H - 10, GOAL_W, 10);
+function drawGoal(y, color, label) {
+  const top = y === 0;
+  const slotY = top ? 0 : H - GOAL_DEPTH;
+  const postY = top ? GOAL_DEPTH/2 : H - GOAL_DEPTH/2;
+  const cx = W/2, gx0 = cx - GOAL_W/2, gx1 = cx + GOAL_W/2;
+  ctx.save();
+  // recessed dark slot with a bright lip right on the goal line
+  ctx.fillStyle = '#02040e'; ctx.fillRect(gx0, slotY, GOAL_W, GOAL_DEPTH);
+  ctx.shadowColor = color; ctx.shadowBlur = 16; ctx.fillStyle = color;
+  ctx.fillRect(gx0, top ? 0 : H - 6, GOAL_W, 6);
+  ctx.shadowBlur = 0;
+  // crease arc in front of the goal
+  ctx.globalAlpha = 0.35; ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (top) ctx.arc(cx, GOAL_DEPTH, 56, 0, Math.PI);
+  else ctx.arc(cx, H - GOAL_DEPTH, 56, Math.PI, Math.PI * 2);
+  ctx.stroke(); ctx.globalAlpha = 1;
+  // label inside the slot
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.font = '700 9px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, top ? postY + 3.5 : postY - 3.5);
+  // solid white goal posts at both ends of the mouth (match the physics posts)
+  [gx0, gx1].forEach(px => {
+    ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 12;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, postY, POST_R, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke(); ctx.restore();
+  });
   ctx.restore();
 }
 function drawMallet(m, color, isMe) {
@@ -786,6 +912,32 @@ $('btn-disc-lobby').onclick = cleanupToLobby;
 $('btn-disc-new').onclick = () => { cleanupToLobby(); setTimeout(() => $('btn-create').click(), 50); };
 
 window.addEventListener('beforeunload', () => { try { sendSys({ type: 'leave' }); } catch (e) {} });
+
+/* ---- BAYOWA PWA: install prompt + service worker ---- */
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  $('btn-install').classList.remove('hidden');
+  $('install-hint').classList.add('hidden');
+});
+window.addEventListener('appinstalled', () => { $('btn-install').classList.add('hidden'); });
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+if (isIOS && !isStandalone) $('btn-install').classList.remove('hidden');
+$('btn-install').onclick = async () => {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    try { await deferredInstall.userChoice; } catch (err) {}
+    deferredInstall = null;
+    $('btn-install').classList.add('hidden');
+  } else {
+    $('install-hint').classList.toggle('hidden'); // iOS / manual install instructions
+  }
+};
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 
 /* Boot */
 initSupabase();
