@@ -85,9 +85,10 @@
   .status-line { text-align: center; font-size: 12px; color: #6f6c63; margin-top: 6px; min-height: 14px; }
   /* Screen transitions */
   #screen-lobby, #screen-waiting, #screen-game, #screen-offline { animation: rise .35s cubic-bezier(.22,1,.36,1) both; }
-  .off-qr { display: block; width: min(74vw, 300px); height: auto; margin: 14px auto; border-radius: 14px; background: #fff; }
+  .off-qr { display: block; width: min(88vw, 340px); height: auto; margin: 14px auto; border-radius: 14px; background: #fff; padding: 6px; }
   .off-video { width: 100%; border-radius: 14px; margin: 12px 0; background: #000; }
   .off-paste { width: 100%; min-height: 84px; border: 1px solid #141414; border-radius: 12px; padding: 10px; font: inherit; font-size: 12px; margin-top: 10px; resize: vertical; }
+  .off-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.7; word-break: break-all; background: #fff; border: 1px solid #d9d6cc; border-radius: 12px; padding: 10px; margin: 12px 0 0; color: #141414; }
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   /* Update banner */
   #update-banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; justify-content: center; pointer-events: none; }
@@ -175,15 +176,17 @@
       <p class="hint" id="off-status">Same hotspot. No internet needed.</p>
       <canvas id="off-qr" class="off-qr hidden" width="300" height="300"></canvas>
       <video id="off-video" class="off-video hidden" playsinline muted></video>
+      <p id="off-code-text" class="off-code hidden"></p>
       <div class="row">
-        <button class="btn btn-primary" id="btn-off-scan">Scan host code</button>
+        <button class="btn btn-primary" id="btn-off-scan">Scan QR code</button>
+        <button class="btn btn-ghost hidden" id="btn-off-share">Share code</button>
+      </div>
+      <div class="row">
         <button class="btn btn-ghost hidden" id="btn-off-copy">Copy code</button>
+        <button class="btn btn-ghost" id="btn-off-paste">Paste / type code</button>
       </div>
-      <div class="row">
-        <button class="btn btn-ghost" id="btn-off-paste">Paste code</button>
-        <button class="btn btn-danger" id="btn-off-cancel">Cancel</button>
-      </div>
-      <textarea id="off-paste-box" class="off-paste hidden" placeholder="Paste code here"></textarea>
+      <button class="btn btn-danger" id="btn-off-cancel">Cancel</button>
+      <textarea id="off-paste-box" class="off-paste hidden" placeholder="Paste or type the code here" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></textarea>
       <button class="btn btn-primary hidden" id="btn-off-use-paste">Use pasted code</button>
     </div>
   </section>
@@ -1141,9 +1144,21 @@ function b64decodeBytes(str) {
   return out;
 }
 function miniSdp(sdp) {
-  return String(sdp).split('\n').filter(l => {
+  // Strip everything a peer does not need so the code stays short:
+  // session line shortened, no msid/max-message-size, candidates trimmed
+  // to the fields ICE requires. ufrag/pwd/fingerprint are left untouched.
+  return String(sdp).split('\n').map(l => {
+    if (/^o=/.test(l)) return 'o=- 1 1 IN IP4 127.0.0.1';
+    if (/^a=candidate:/.test(l)) {
+      const m = l.match(/^a=candidate:\S+ \S+ \S+ \S+ \S+ \S+ typ \S+/);
+      return m ? m[0] : l;
+    }
+    return l;
+  }).filter(l => {
     if (/^a=ice-options/.test(l)) return false;
     if (/^a=end-of-candidates/.test(l)) return false;
+    if (/^a=msid-semantic/.test(l)) return false;
+    if (/^a=max-message-size/.test(l)) return false;
     if (/^a=candidate:/.test(l) && !/ typ host/.test(l)) return false;
     return true;
   }).join('\n');
@@ -1160,7 +1175,7 @@ async function packCode(sdp) {
   return 'B0.' + b64encodeBytes(new TextEncoder().encode(text));
 }
 async function unpackCode(code) {
-  code = String(code || '').trim();
+  code = String(code || '').replace(/\s/g, ''); // tolerate grouped display (spaces) + typed/pasted input. NOTE: '-' and '_' are base64url data — never strip them.
   const dot = code.indexOf('.');
   if (dot < 0) throw new Error('bad code');
   const kind = code.slice(0, dot), bytes = b64decodeBytes(code.slice(dot + 1));
@@ -1213,13 +1228,14 @@ async function scanOffQR(cb) {
   }
   offScanCb = cb;
   try {
-    offStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    offStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
   } catch (e) {
     offScanCb = null;
     $('off-status').textContent = 'Camera unavailable. Use Paste code.';
     return;
   }
   const v = $('off-video');
+  v.muted = true;
   v.srcObject = offStream;
   v.classList.remove('hidden');
   try { await v.play(); } catch (e) {}
@@ -1230,7 +1246,7 @@ async function scanOffQR(cb) {
       grab.width = v.videoWidth; grab.height = v.videoHeight;
       g.drawImage(v, 0, 0);
       let found = null;
-      try { found = jsQR(g.getImageData(0, 0, grab.width, grab.height).data, grab.width, grab.height); } catch (e) {}
+      try { found = jsQR(g.getImageData(0, 0, grab.width, grab.height).data, grab.width, grab.height, { inversionAttempts: 'attemptBoth' }); } catch (e) {}
       if (found && found.data) {
         const done = offScanCb;
         stopOfflineScan();
@@ -1242,6 +1258,17 @@ async function scanOffQR(cb) {
   };
   tick();
 }
+function groupCode(code) {
+  const dot = code.indexOf('.');
+  const head = dot > 0 ? code.slice(0, dot + 1) : '';
+  const body = dot > 0 ? code.slice(dot + 1) : code;
+  return head + (body.match(/.{1,4}/g) || []).join(' ');
+}
+function showOffCodeText(code) {
+  const el = $('off-code-text');
+  el.textContent = groupCode(code);
+  el.classList.remove('hidden');
+}
 function showOffQR(code) {
   const cv = $('off-qr');
   if (!window.qrcode) {
@@ -1252,7 +1279,7 @@ function showOffQR(code) {
   for (const lvl of ['M', 'L']) {
     try {
       const qr = qrcode(0, lvl); qr.addData(code); qr.make();
-      const n = qr.getModuleCount(), size = 300, cell = size / (n + 8);
+      const n = qr.getModuleCount(), size = 340, cell = size / (n + 8);
       cv.width = cv.height = size;
       const g = cv.getContext('2d');
       g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
@@ -1282,14 +1309,18 @@ async function handleOffCode(code) {
       offCode = await packCode(pc.localDescription.sdp);
       $('btn-off-scan').classList.add('hidden');
       $('btn-off-copy').classList.remove('hidden');
+      $('btn-off-share').classList.remove('hidden');
       showOffQR(offCode);
+      showOffCodeText(offCode);
       $('off-status').textContent = 'Show this code to the host.';
     } else if (S.mode === 'host') {
       if (!pc) throw new Error('no peer');
       await pc.setRemoteDescription({ type: 'answer', sdp });
       $('off-qr').classList.add('hidden');
+      $('off-code-text').classList.add('hidden');
       $('btn-off-scan').classList.add('hidden');
       $('btn-off-copy').classList.add('hidden');
+      $('btn-off-share').classList.add('hidden');
       $('off-status').textContent = 'Connecting…';
     }
   } catch (e) {
@@ -1304,6 +1335,8 @@ function offResetButtons(scanLabel) {
   $('btn-off-use-paste').classList.add('hidden');
   $('btn-off-paste').classList.remove('hidden');
   $('btn-off-copy').classList.add('hidden');
+  $('btn-off-share').classList.add('hidden');
+  $('off-code-text').classList.add('hidden');
   $('btn-off-scan').classList.remove('hidden');
   $('btn-off-scan').textContent = scanLabel;
 }
@@ -1330,7 +1363,9 @@ async function startOfflineHost() {
     await waitIceComplete(pc);
     offCode = await packCode(pc.localDescription.sdp);
     $('btn-off-copy').classList.remove('hidden');
+    $('btn-off-share').classList.remove('hidden');
     showOffQR(offCode);
+    showOffCodeText(offCode);
     $('off-status').textContent = 'Show this code to your friend. Then scan their code.';
   } catch (e) {
     $('off-status').textContent = 'Could not create a code. Try again.';
@@ -1349,8 +1384,14 @@ function startOfflineGuest() {
 }
 $('btn-off-scan').onclick = () => {
   ac();
-  $('off-status').textContent = 'Scanning… point the camera at the code.';
+  $('off-status').textContent = 'Scanning… point at the QR code. Full brightness helps.';
   scanOffQR(handleOffCode);
+};
+$('btn-off-share').onclick = async () => {
+  // Device share sheet: AirDrop / Nearby Share / SMS / WhatsApp all carry the
+  // code between phones with no internet at all.
+  if (navigator.share) { try { await navigator.share({ title: 'BAYOWA', text: offCode }); } catch (e) {} return; }
+  $('btn-off-copy').click();
 };
 $('btn-off-copy').onclick = async () => {
   try { await navigator.clipboard.writeText(offCode); $('btn-off-copy').textContent = 'Copied'; }
