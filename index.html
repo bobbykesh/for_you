@@ -4,11 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>BAYOWA</title>
-<meta name="description" content="Air hockey. Online or local." />
+<meta name="description" content="Air hockey. Online, local or offline." />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-<meta name="theme-color" content="#05060f" />
+<meta name="theme-color" content="#e9e7e1" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BAYOWA" />
@@ -16,11 +16,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="vendor/qrcode.js" defer></script>
+<script src="vendor/jsqr.js" defer></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
   body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: #e9e7e1; color: #141414; overflow-x: hidden; overscroll-behavior: none; }
-  .wrap { position: relative; max-width: 560px; margin: 0 auto; padding: 28px 16px 40px; min-height: 100%; display: flex; flex-direction: column; }
+  .wrap { position: relative; max-width: 560px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 10px calc(18px + env(safe-area-inset-bottom)); min-height: 100%; display: flex; flex-direction: column; }
   h1.logo { font-family: 'Orbitron', sans-serif; font-weight: 900; text-align: center; font-size: 32px; letter-spacing: 8px; text-indent: 8px; margin: 8px 0 20px; color: #141414; }
   .card { background: #f7f6f2; border: 1px solid #d9d6cc; border-radius: 20px; padding: 20px; box-shadow: 0 10px 30px rgba(20,20,20,.08); }
   .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #55534c; }
@@ -60,14 +62,15 @@
   .diff-row button.sel { background: #141414; color: #fff; border-color: #141414; }
   .install-hint { text-align: center; margin: 4px 2px 0; }
   /* Game screen */
-  #screen-game { padding: 6px 2px 10px; }
+  #screen-game { padding: 2px 0 4px; display: flex; flex-direction: column; flex: 1; }
+  #screen-game .canvas-holder { margin-top: auto; margin-bottom: auto; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
   .pin-badge { font-family: 'Orbitron', monospace; font-size: 12px; font-weight: 700; color: #55534c; letter-spacing: 1px; white-space: nowrap; }
   .scoreline { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 8px; font-weight: 800; font-size: 15px; }
   .scoreline .pname { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .scoreline .pname.you { color: #232fd0; }
   .scoreline .pname.opp { color: #c1272d; }
-  .canvas-holder { position: relative; width: min(97vw, 500px, calc((100dvh - 132px) * 0.625)); margin: 0 auto; }
+  .canvas-holder { position: relative; width: min(calc(100vw - 20px), calc((100vh - 118px) * 0.625)); width: min(calc(100vw - 20px), calc((100dvh - 118px) * 0.625)); margin: 0 auto; }
   canvas { display: block; width: 100%; height: auto; border-radius: 20px; touch-action: none; user-select: none; -webkit-user-select: none; background: #f5f4ef; box-shadow: 0 18px 40px rgba(20,20,20,.22); }
   .overlay { position: absolute; inset: 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(247,246,242,.94); z-index: 5; animation: pop .25s cubic-bezier(.22,1,.36,1) both; }
   .overlay h2 { font-family: 'Orbitron', sans-serif; margin: 0 0 8px; font-size: 28px; }
@@ -81,7 +84,10 @@
   @keyframes flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
   .status-line { text-align: center; font-size: 12px; color: #6f6c63; margin-top: 6px; min-height: 14px; }
   /* Screen transitions */
-  #screen-lobby, #screen-waiting, #screen-game { animation: rise .35s cubic-bezier(.22,1,.36,1) both; }
+  #screen-lobby, #screen-waiting, #screen-game, #screen-offline { animation: rise .35s cubic-bezier(.22,1,.36,1) both; }
+  .off-qr { display: block; width: min(74vw, 300px); height: auto; margin: 14px auto; border-radius: 14px; background: #fff; }
+  .off-video { width: 100%; border-radius: 14px; margin: 12px 0; background: #000; }
+  .off-paste { width: 100%; min-height: 84px; border: 1px solid #141414; border-radius: 12px; padding: 10px; font: inherit; font-size: 12px; margin-top: 10px; resize: vertical; }
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   /* Update banner */
   #update-banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; justify-content: center; pointer-events: none; }
@@ -94,7 +100,7 @@
   #btn-update-refresh { background: #141414; border: none; color: #fff; border-radius: 10px; padding: 10px 14px; font-weight: 800; font-family: inherit; cursor: pointer; }
   #btn-update-refresh:disabled { opacity: .6; cursor: wait; }
   @media (orientation: landscape) and (max-height: 520px) {
-    #screen-game .canvas-holder { width: calc((100dvh - 92px) * 0.625); }
+    #screen-game .canvas-holder { width: calc((100vh - 92px) * 0.625); width: calc((100dvh - 92px) * 0.625); }
     .status-line { display: none; }
   }
   :focus-visible { outline: 2px solid #c1272d; outline-offset: 2px; }
@@ -117,7 +123,8 @@
       <input id="name-input" class="name-input" maxlength="16" placeholder="Your name" autocomplete="nickname" aria-label="Your name" />
       <div class="mode-row" id="mode-row" role="tablist" aria-label="Connection type">
         <button type="button" class="mode-btn sel" data-mode="online">Online</button>
-        <button type="button" class="mode-btn" data-mode="local">Bluetooth Local</button>
+        <button type="button" class="mode-btn" data-mode="local">Nearby</button>
+        <button type="button" class="mode-btn" data-mode="offline">Offline</button>
       </div>
       <p class="hint" id="mode-hint">Online: create/join with a 6-digit code from anywhere in the world.</p>
 
@@ -162,6 +169,25 @@
     </div>
   </section>
 
+  <!-- OFFLINE PAIRING -->
+  <section id="screen-offline" class="hidden">
+    <div class="card">
+      <p class="hint" id="off-status">Same hotspot. No internet needed.</p>
+      <canvas id="off-qr" class="off-qr hidden" width="300" height="300"></canvas>
+      <video id="off-video" class="off-video hidden" playsinline muted></video>
+      <div class="row">
+        <button class="btn btn-primary" id="btn-off-scan">Scan host code</button>
+        <button class="btn btn-ghost hidden" id="btn-off-copy">Copy code</button>
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost" id="btn-off-paste">Paste code</button>
+        <button class="btn btn-danger" id="btn-off-cancel">Cancel</button>
+      </div>
+      <textarea id="off-paste-box" class="off-paste hidden" placeholder="Paste code here"></textarea>
+      <button class="btn btn-primary hidden" id="btn-off-use-paste">Use pasted code</button>
+    </div>
+  </section>
+
   <!-- GAME -->
   <section id="screen-game" class="hidden">
     <div class="topbar">
@@ -177,7 +203,7 @@
       <span class="pname opp" id="name-opp">Opponent</span>
     </div>
     <div class="canvas-holder">
-      <canvas id="game" width="400" height="640"></canvas>
+      <canvas id="game" width="800" height="1280"></canvas>
       <div class="goal-flash" id="goal-flash"></div>
 
       <div class="overlay hidden" id="ov-countdown"><div class="count-num" id="count-num">3</div></div>
@@ -248,6 +274,7 @@ const POST_R = 6;
 
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
+ctx.scale(2, 2); // backing store is 2x for sharp full-screen rendering; drawing uses logical 400x640 coords
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
 canvas.width = W * DPR; canvas.height = H * DPR; ctx.scale(DPR, DPR);
 
@@ -858,7 +885,10 @@ function attachDc(dc) {
   if (!dc) return;
   dc.onopen = () => { try { $('status-line').textContent = 'Direct link connected'; } catch (e) {} };
   dc.onmessage = ev => { try { const msg = JSON.parse(ev.data); routeBroadcast(msg.event, msg.payload); } catch (e) {} };
-  dc.onclose = () => { /* Supabase fallback continues automatically */ };
+  dc.onclose = () => {
+    // Online modes fall back to the Supabase relay automatically; offline has no fallback.
+    if (S.offline && S.mode !== 'lobby' && S.phase !== 'idle' && S.phase !== 'gameover') showDisconnect();
+  };
 }
 function wirePc() {
   const thisPc = pc;
@@ -988,6 +1018,7 @@ function openChannel(pin, onReady) {
     });
 }
 function closeChannel() {
+  stopOfflineScan();
   stopBluetoothAdvertise();
   stopBluetoothScan();
   closeWebRTC();
@@ -1009,7 +1040,7 @@ function onSys(p) {
       const via = (dcFast && dcFast.readyState === 'open') ? (' · ' + (S.transportKind || 'DIRECT')) : ' · RELAY';
       el.textContent = ms + 'ms' + via;
       el.title = 'Ping ' + ms + 'ms via ' + via.trim() + (via.includes('LAN') ? ' (direct on your shared Wi-Fi)' : via.includes('RELAY') ? ' (server relay — direct link not established)' : '');
-      el.style.color = ms < 120 ? '#2ee6a8' : (ms < 250 ? '#ffd166' : '#ff8fa3');
+      el.style.color = ms < 120 ? '#1d9e57' : (ms < 250 ? '#b97909' : '#c1272d');
     }
     return;
   }
@@ -1026,6 +1057,7 @@ function onSys(p) {
   if (p.type === 'welcome' && S.mode === 'guest') {
     $('status-line').textContent = 'Connected'; if (p.name) setOpponentName(p.name);
     armJoinTimer(10000);
+    if (S.offline) enterGame(); // offline guest: straight into the game once the host welcomes us
     if (connectionMode === 'local') setTimeout(() => {
       if (S.mode === 'guest' && !(dcFast && dcFast.readyState === 'open')) sendSys({ type: 'rtc-restart' });
     }, 4000);
@@ -1052,10 +1084,10 @@ function doRematch() {
 }
 
 /* ---------------- Screens / flow ---------------- */
-function show(id) { ['screen-lobby', 'screen-waiting', 'screen-game'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function show(id) { ['screen-lobby', 'screen-waiting', 'screen-game', 'screen-offline'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function enterGame() {
   show('screen-game');
-  $('game-pin-badge').textContent = S.mode === 'solo' ? 'SOLO vs COMPUTER' : `ROOM • ${S.pin}`;
+  $('game-pin-badge').textContent = S.mode === 'solo' ? 'SOLO vs COMPUTER' : (S.offline ? 'OFFLINE' : `ROOM • ${S.pin}`);
   $('name-you').textContent = S.playerName || 'You';
   $('name-opp').textContent = S.mode === 'solo' ? 'Computer' : (S.opponentName || 'Opponent');
   $('ov-gameover').classList.add('hidden'); $('ov-disconnect').classList.add('hidden'); $('ov-rematch').classList.add('hidden');
@@ -1068,6 +1100,7 @@ function cleanupToLobby() {
   cancelAnimationFrame(S.raf); S.raf = 0;
   clearDisconnectCheck();
   S.mode = 'lobby'; S.phase = 'idle'; S.pin = null; S.guestPresent = false; S.guestId = null; S.target = null;
+  S.offline = false;
   S.score = [0, 0, 0]; S.rematchRequested = false; S.rematchPending = false;
   show('screen-lobby');
 }
@@ -1086,6 +1119,253 @@ function showGameOver(won) {
   won ? sfx.win() : sfx.lose();
   if (S.mode === 'host') broadcastState();
 }
+
+
+/* ---- Offline pairing: QR codes exchanged between phones, no internet, no server ----
+   Both phones just need to be on the same hotspot/Wi-Fi. The host shows a QR
+   (its WebRTC offer, compressed), the guest scans it and shows an answer QR,
+   the host scans that back — then the direct DataChannel carries the game,
+   exactly like Online/Nearby play. Manual copy/paste works as a fallback. */
+let offStream = null, offScanRaf = 0, offScanCb = null, offCode = '';
+
+function b64encodeBytes(bytes) {
+  let st = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) st += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(st).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64decodeBytes(str) {
+  str = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const bin = atob(str), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function miniSdp(sdp) {
+  return String(sdp).split('\n').filter(l => {
+    if (/^a=ice-options/.test(l)) return false;
+    if (/^a=end-of-candidates/.test(l)) return false;
+    if (/^a=candidate:/.test(l) && !/ typ host/.test(l)) return false;
+    return true;
+  }).join('\n');
+}
+async function packCode(sdp) {
+  const text = miniSdp(sdp);
+  try {
+    if (window.CompressionStream) {
+      const cs = new CompressionStream('deflate');
+      const buf = await new Response(new Blob([text]).stream().pipeThrough(cs)).arrayBuffer();
+      return 'B1.' + b64encodeBytes(new Uint8Array(buf));
+    }
+  } catch (e) {}
+  return 'B0.' + b64encodeBytes(new TextEncoder().encode(text));
+}
+async function unpackCode(code) {
+  code = String(code || '').trim();
+  const dot = code.indexOf('.');
+  if (dot < 0) throw new Error('bad code');
+  const kind = code.slice(0, dot), bytes = b64decodeBytes(code.slice(dot + 1));
+  if (kind === 'B1') {
+    if (!window.DecompressionStream) throw new Error('unsupported code');
+    const ds = new DecompressionStream('deflate');
+    return await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text();
+  }
+  return new TextDecoder().decode(bytes);
+}
+function waitIceComplete(p) {
+  return new Promise(res => {
+    if (p.iceGatheringState === 'complete') { res(); return; }
+    const to = setTimeout(res, 3500);
+    const h = () => { if (p.iceGatheringState === 'complete') { clearTimeout(to); p.removeEventListener('icegatheringstatechange', h); res(); } };
+    p.addEventListener('icegatheringstatechange', h);
+  });
+}
+function wireOfflinePc() {
+  const thisPc = pc;
+  thisPc.ondatachannel = ev => {
+    if (pc !== thisPc) return;
+    const ch = ev.channel;
+    attachDc(ch);
+    if (ch.label === 'game') dcFast = ch; else dcRel = ch;
+    if (ch.label === 'sys' && S.mode === 'guest') {
+      const prev = ch.onopen;
+      ch.onopen = () => { if (prev) prev(); sendSys({ type: 'join', playerId, name: S.playerName }); };
+    }
+  };
+  thisPc.onconnectionstatechange = () => {
+    if (pc !== thisPc) return;
+    if ((thisPc.connectionState === 'failed' || thisPc.connectionState === 'closed') && S.mode !== 'lobby' && !$('screen-offline').classList.contains('hidden')) {
+      $('off-status').textContent = 'Connection failed. Cancel and create a new code.';
+    }
+  };
+}
+function stopOfflineScan() {
+  if (offScanRaf) cancelAnimationFrame(offScanRaf);
+  offScanRaf = 0; offScanCb = null;
+  if (offStream) { offStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); offStream = null; }
+  const v = $('off-video');
+  if (v) v.classList.add('hidden');
+}
+async function scanOffQR(cb) {
+  stopOfflineScan();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.jsQR) {
+    $('off-status').textContent = 'Code scanner unavailable here. Use Paste code.';
+    return;
+  }
+  offScanCb = cb;
+  try {
+    offStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch (e) {
+    offScanCb = null;
+    $('off-status').textContent = 'Camera unavailable. Use Paste code.';
+    return;
+  }
+  const v = $('off-video');
+  v.srcObject = offStream;
+  v.classList.remove('hidden');
+  try { await v.play(); } catch (e) {}
+  const grab = document.createElement('canvas'), g = grab.getContext('2d', { willReadFrequently: true });
+  const tick = () => {
+    if (!offScanCb) return;
+    if (v.videoWidth && v.readyState >= 2) {
+      grab.width = v.videoWidth; grab.height = v.videoHeight;
+      g.drawImage(v, 0, 0);
+      let found = null;
+      try { found = jsQR(g.getImageData(0, 0, grab.width, grab.height).data, grab.width, grab.height); } catch (e) {}
+      if (found && found.data) {
+        const done = offScanCb;
+        stopOfflineScan();
+        done(found.data);
+        return;
+      }
+    }
+    offScanRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+function showOffQR(code) {
+  const cv = $('off-qr');
+  if (!window.qrcode) {
+    cv.classList.add('hidden');
+    $('off-status').textContent = 'QR unavailable here. Use Copy code.';
+    return false;
+  }
+  for (const lvl of ['M', 'L']) {
+    try {
+      const qr = qrcode(0, lvl); qr.addData(code); qr.make();
+      const n = qr.getModuleCount(), size = 300, cell = size / (n + 8);
+      cv.width = cv.height = size;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#141414';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+        if (qr.isDark(r, c)) g.fillRect(Math.floor((c + 4) * cell), Math.floor((r + 4) * cell), Math.ceil(cell) + 1, Math.ceil(cell) + 1);
+      cv.classList.remove('hidden');
+      return true;
+    } catch (e) { /* too long at this level: retry looser */ }
+  }
+  cv.classList.add('hidden');
+  $('off-status').textContent = 'Code too long for one QR. Use Copy code.';
+  return false;
+}
+async function handleOffCode(code) {
+  try {
+    const sdp = await unpackCode(code);
+    if (S.mode === 'guest') {
+      if (!window.RTCPeerConnection) throw new Error('no webrtc');
+      closeWebRTC();
+      pc = new RTCPeerConnection({ iceServers: [] });
+      wireOfflinePc();
+      await pc.setRemoteDescription({ type: 'offer', sdp });
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      await waitIceComplete(pc);
+      offCode = await packCode(pc.localDescription.sdp);
+      $('btn-off-scan').classList.add('hidden');
+      $('btn-off-copy').classList.remove('hidden');
+      showOffQR(offCode);
+      $('off-status').textContent = 'Show this code to the host.';
+    } else if (S.mode === 'host') {
+      if (!pc) throw new Error('no peer');
+      await pc.setRemoteDescription({ type: 'answer', sdp });
+      $('off-qr').classList.add('hidden');
+      $('btn-off-scan').classList.add('hidden');
+      $('btn-off-copy').classList.add('hidden');
+      $('off-status').textContent = 'Connecting…';
+    }
+  } catch (e) {
+    $('off-status').textContent = 'That code did not work. Try again.';
+  }
+}
+function offResetButtons(scanLabel) {
+  stopOfflineScan();
+  $('off-qr').classList.add('hidden');
+  $('off-paste-box').classList.add('hidden');
+  $('off-paste-box').value = '';
+  $('btn-off-use-paste').classList.add('hidden');
+  $('btn-off-paste').classList.remove('hidden');
+  $('btn-off-copy').classList.add('hidden');
+  $('btn-off-scan').classList.remove('hidden');
+  $('btn-off-scan').textContent = scanLabel;
+}
+async function startOfflineHost() {
+  ac();
+  stopOfflineScan();
+  closeWebRTC();
+  S.mode = 'host'; S.role = 1; S.pin = null; S.phase = 'idle'; S.score = [0, 0, 0];
+  S.guestPresent = false; S.guestId = null; S.offline = true; S.rtcRetries = 0;
+  S.playerName = lobbyName(); S.opponentName = '';
+  resetPositions(1);
+  show('screen-offline');
+  offResetButtons('Scan their code');
+  $('off-status').textContent = 'Creating code…';
+  try {
+    if (!window.RTCPeerConnection) throw new Error('no webrtc');
+    pc = new RTCPeerConnection({ iceServers: [] });
+    wireOfflinePc();
+    dcFast = pc.createDataChannel('game', { ordered: false, maxRetransmits: 0 });
+    dcRel = pc.createDataChannel('sys');
+    attachDc(dcFast); attachDc(dcRel);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIceComplete(pc);
+    offCode = await packCode(pc.localDescription.sdp);
+    $('btn-off-copy').classList.remove('hidden');
+    showOffQR(offCode);
+    $('off-status').textContent = 'Show this code to your friend. Then scan their code.';
+  } catch (e) {
+    $('off-status').textContent = 'Could not create a code. Try again.';
+  }
+}
+function startOfflineGuest() {
+  ac();
+  stopOfflineScan();
+  closeWebRTC();
+  S.mode = 'guest'; S.role = 2; S.pin = null; S.phase = 'idle'; S.score = [0, 0, 0];
+  S.offline = true; S.rtcRetries = 0;
+  S.playerName = lobbyName(); S.opponentName = '';
+  show('screen-offline');
+  offResetButtons('Scan host code');
+  $('off-status').textContent = 'Both phones on the same hotspot. Scan the host code.';
+}
+$('btn-off-scan').onclick = () => {
+  ac();
+  $('off-status').textContent = 'Scanning… point the camera at the code.';
+  scanOffQR(handleOffCode);
+};
+$('btn-off-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(offCode); $('btn-off-copy').textContent = 'Copied'; }
+  catch (e) { prompt('Copy this code:', offCode); $('btn-off-copy').textContent = 'Copy code'; return; }
+  setTimeout(() => { $('btn-off-copy').textContent = 'Copy code'; }, 1500);
+};
+$('btn-off-paste').onclick = () => {
+  $('off-paste-box').classList.toggle('hidden');
+  $('btn-off-use-paste').classList.toggle('hidden');
+};
+$('btn-off-use-paste').onclick = () => {
+  const code = $('off-paste-box').value;
+  if (code && code.trim()) handleOffCode(code);
+};
+$('btn-off-cancel').onclick = cleanupToLobby;
 
 /* ---- Connection mode: Online PIN vs Bluetooth Local (nearby discovery + direct local link) ----
    Honest browser limits: Web Bluetooth makes a browser a BLE *central* (scanner/client) —
@@ -1173,13 +1453,17 @@ function setConnectionMode(mode) {
   connectionMode = mode;
   document.querySelectorAll('#mode-row .mode-btn').forEach(b => b.classList.toggle('sel', b.dataset.mode === mode));
   const local = mode === 'local';
-  $('btn-create').textContent = local ? 'Create Bluetooth Room' : 'Create Room';
+  const offline = mode === 'offline';
+  $('btn-create').textContent = 'Create Room';
   $('btn-join-toggle').textContent = local ? 'Join Nearby Room' : 'Join Room';
   $('btn-join').textContent = local ? 'Join Local Game' : 'Join Game';
   $('bt-scan-box').classList.toggle('hidden', !local);
-  $('mode-hint').textContent = local
-    ? 'Same room: scan to find the host, or enter the code. Same Wi-Fi or phone hotspot = direct LAN play.'
-    : 'Play anyone, anywhere, with a code.';
+  $('pin-input').classList.toggle('hidden', offline);
+  $('mode-hint').textContent = offline
+    ? 'Same hotspot, no internet. Scan each other’s codes to pair.'
+    : (local
+      ? 'Same room: scan to find the host, or enter the code. Same Wi-Fi or phone hotspot = direct LAN play.'
+      : 'Play anyone, anywhere, with a code.');
   if (local && !navigator.bluetooth) {
     $('mode-hint').textContent += ' Bluetooth scan unavailable here — enter the code manually.';
   }
@@ -1207,6 +1491,7 @@ $('name-input').addEventListener('input', e => { try { localStorage.setItem('bay
 /* Create room */
 $('btn-create').onclick = () => {
   ac();
+  if (connectionMode === 'offline') { startOfflineHost(); return; }
   if (!sb) { $('join-err') && 0; alert('Connection unavailable. Try again or play solo.'); return; }
   S.mode = 'host'; S.role = 1; S.pin = genPin(); S.phase = 'idle'; S.score = [0, 0, 0]; S.guestPresent = false; S.guestId = null;
   S.playerName = lobbyName(); S.opponentName = '';
@@ -1244,7 +1529,11 @@ $('btn-share').onclick = async () => {
 };
 
 /* Join room */
-$('btn-join-toggle').onclick = () => { $('join-box').classList.toggle('hidden'); $('pin-input').focus(); };
+$('btn-join-toggle').onclick = () => {
+  ac();
+  if (connectionMode === 'offline') { startOfflineGuest(); return; }
+  $('join-box').classList.toggle('hidden'); $('pin-input').focus();
+};
 $('pin-input').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
 $('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join').click(); });
 $('btn-join').onclick = () => {
