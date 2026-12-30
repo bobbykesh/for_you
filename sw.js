@@ -1,6 +1,6 @@
 /* BAYOWA service worker — app-shell cache for installability + offline lobby.
    Realtime (Supabase) and other cross-origin requests are never intercepted. */
-const CACHE = 'bayowa-v5';
+const CACHE = 'bayowa-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -12,8 +12,10 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', event => {
+  // NOTE: no skipWaiting() here — a new version WAITS so the app can show its
+  // "New version available — Refresh" banner and let the user choose when to reload.
   event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE).then(cache => cache.addAll(ASSETS))
   );
 });
 
@@ -23,6 +25,11 @@ self.addEventListener('activate', event => {
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+// The page's Refresh button posts this when the user accepts the update.
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', event => {

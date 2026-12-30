@@ -22,6 +22,8 @@ Tap **📲 Install BAYOWA app** on the home screen (Android/desktop browsers sho
 - **iPhone / iPad (Safari):** tap *Install BAYOWA app* → Share → **Add to Home Screen**.
 - **Desktop Chrome/Edge:** install icon in the address bar, or *Install BAYOWA app*.
 
+- **Updates:** installed BAYOWA automatically checks for a new version on launch, every minute while open, and whenever you return to the app. When one is ready it shows an **“✨ New version of BAYOWA is available”** banner — tap **↻ Refresh** to activate it and reload into the newest build (or **Later** to stay on the current version; note refreshing restarts the app).
+
 BAYOWA is a PWA (`manifest.webmanifest` + `sw.js` service-worker app-shell cache + `icons/`). It runs full-screen, portrait, with its own home-screen icon — while 2-player PIN rooms still need an internet connection (Supabase Realtime).
 
 ## Friendly UI, low latency & anti-stuck puck

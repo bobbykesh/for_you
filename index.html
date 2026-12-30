@@ -130,6 +130,16 @@
     .status-line { display: none; }
     .score-box .num { font-size: 19px; }
   }
+  /* PWA update banner — shown to already-installed BAYOWA when a new version waits */
+  #update-banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; justify-content: center; pointer-events: none; }
+  #update-banner .update-card { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(520px, 100%); background: rgba(13,16,38,.97); border: 1px solid rgba(0,229,255,.45); border-radius: 16px; padding: 12px 14px; box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 24px rgba(0,229,255,.18); }
+  #update-banner .update-text { flex: 1; min-width: 0; }
+  #update-banner .update-text strong { display: block; font-size: 14px; }
+  #update-banner .update-text span { display: block; font-size: 12px; color: #9aa3c7; margin-top: 2px; line-height: 1.4; }
+  #update-banner .update-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+  #btn-update-later { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #dbe4ff; border-radius: 10px; padding: 10px 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  #btn-update-refresh { background: linear-gradient(135deg, #00e5ff, #2979ff); border: none; color: #02101f; border-radius: 10px; padding: 10px 14px; font-weight: 800; font-family: inherit; cursor: pointer; }
+  #btn-update-refresh:disabled { opacity: .6; cursor: wait; }
 </style>
 </head>
 <body>
@@ -241,6 +251,20 @@
     <div class="status-line" id="status-line">Drag your mallet to play</div>
   </section>
 
+</div>
+
+<!-- PWA update prompt: shown when a newer BAYOWA service worker is waiting -->
+<div id="update-banner" class="hidden" role="alert" aria-live="polite">
+  <div class="update-card">
+    <div class="update-text">
+      <strong>✨ New version of BAYOWA is available</strong>
+      <span>Refresh to load the latest version &amp; fixes. Note: refreshing restarts the app, so a match in progress will end.</span>
+    </div>
+    <div class="update-actions">
+      <button id="btn-update-later" type="button">Later</button>
+      <button id="btn-update-refresh" type="button">↻ Refresh</button>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
@@ -1104,8 +1128,50 @@ $('btn-install').onclick = async () => {
     $('install-hint').classList.toggle('hidden'); // iOS / manual install instructions
   }
 };
+let swReg = null, pendingUpdateWorker = null, refreshingForUpdate = false, updateDismissed = false;
+function showUpdateBanner(worker) {
+  if (worker) pendingUpdateWorker = worker;
+  if (updateDismissed || refreshingForUpdate) return;
+  $('update-banner').classList.remove('hidden');
+}
+$('btn-update-later').onclick = () => { updateDismissed = true; $('update-banner').classList.add('hidden'); };
+$('btn-update-refresh').onclick = () => {
+  if (refreshingForUpdate) return;
+  refreshingForUpdate = true;
+  const btn = $('btn-update-refresh');
+  btn.textContent = '↻ Refreshing…'; btn.disabled = true;
+  $('update-banner').classList.add('hidden');
+  const waiting = (swReg && swReg.waiting) || pendingUpdateWorker;
+  if (waiting) {
+    // Activate the waiting update now; the 'controllerchange' handler below reloads into it.
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+    setTimeout(() => window.location.reload(), 3000); // fallback if controllerchange never fires
+  } else {
+    window.location.reload(); // already active: navigation is network-first, so this loads the newest build
+  }
+};
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshingForUpdate) window.location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      swReg = reg;
+      const trackWorker = w => {
+        if (!w) return;
+        w.addEventListener('statechange', () => {
+          // 'installed' WITH an existing controller = an update (a first install has no controller yet)
+          if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(w);
+        });
+      };
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+      reg.addEventListener('updatefound', () => trackWorker(reg.installing));
+      const checkForUpdate = () => { reg.update().catch(() => {}); };
+      checkForUpdate();
+      setInterval(checkForUpdate, 60 * 1000); // keep checking while the installed app stays open
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+    }).catch(() => {});
+  });
 }
 
 /* Boot */
